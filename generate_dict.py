@@ -7,6 +7,8 @@ yellow_end = 3000
 red_begin = 3000
 red_end = 10000
 
+max_word_length = 10
+
 
 def read_words(filename):
     for encoding in ("utf-8-sig", "cp1251"):
@@ -20,6 +22,7 @@ def read_words(filename):
 
 def sample(words, begin, end, filename):
     pool = words[begin:min(end, len(words))]
+    pool = [word for word in pool if len(word) <= max_word_length]
     chosen = random.sample(pool, min(125, len(pool)))
     with open(filename, "w", encoding="utf-8") as f:
         f.write("\n".join(chosen) + "\n")
