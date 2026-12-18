@@ -18,9 +18,9 @@ PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
 
 # Толщина рамки каждой карты (в пунктах PDF, 1 pt = 1/72 дюйма).
-BORDER_WIDTH = 2.5
+BORDER_WIDTH = 7
 # Цвет рамки карт в RGB, значения от 0 до 1.
-BORDER_COLOR = (0.0, 0.0, 0.0)
+BORDER_COLOR = (0.5, 0.7, 0.6)
 # Цвет текста в RGB.
 TEXT_COLOR = (0.0, 0.0, 0.0)
 
