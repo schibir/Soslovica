@@ -5,17 +5,34 @@ import zlib
 FONT_PATH = r"C:\Windows\Fonts\arial.ttf"
 PAGE_WIDTH = 595.28
 PAGE_HEIGHT = 841.89
-MARGIN = 28.35  # 1 cm
 COLS = 5
 ROWS = 5
-WORDS_PER_PAGE = COLS * ROWS  # 25
+CARDS_PER_PAGE = COLS * ROWS  # 25
 PAGES_PER_DOC = 5
-WORDS_PER_DOC = WORDS_PER_PAGE * PAGES_PER_DOC  # 125
+WORDS_PER_DOC = CARDS_PER_PAGE * PAGES_PER_DOC  # 125
+
+# --- Настройки внешнего вида карт ---
+# Зазор между картами (белый). 1 px = 0.75 pt (как в CSS/браузере).
+GAP_PX = 1
+PX_TO_PT = 0.75
+CARD_GAP = GAP_PX * PX_TO_PT
+
+# Толщина рамки каждой карты (в пунктах PDF, 1 pt = 1/72 дюйма).
+BORDER_WIDTH = 2.5
+# Цвет рамки карт в RGB, значения от 0 до 1.
+BORDER_COLOR = (0.0, 0.0, 0.0)
+# Цвет текста в RGB.
+TEXT_COLOR = (0.0, 0.0, 0.0)
+
+# Цвета фона карт для каждого документа (RGB, от 0 до 1).
+GREEN_BG_COLOR = (0.65, 0.92, 0.65)
+YELLOW_BG_COLOR = (1.0, 0.95, 0.55)
+RED_BG_COLOR = (1.0, 0.62, 0.62)
 
 DOCUMENTS = [
-    ("green.txt", "green.pdf"),
-    ("yellow.txt", "yellow.pdf"),
-    ("red.txt", "red.pdf"),
+    ("green.txt", "green.pdf", GREEN_BG_COLOR),
+    ("yellow.txt", "yellow.pdf", YELLOW_BG_COLOR),
+    ("red.txt", "red.pdf", RED_BG_COLOR),
 ]
 
 
@@ -138,13 +155,12 @@ def read_words(path, count):
     return words[:count]
 
 
-def pdf_escape_text(s):
-    return s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+def rgb_op(op, color):
+    return f"{color[0]:.3f} {color[1]:.3f} {color[2]:.3f} {op}"
 
 
-def build_pdf(words, font, output_path):
-    """Build a PDF with 5 pages, each holding a 5x5 grid of words."""
-    # Collect all glyph ids and widths used in the document.
+def build_pdf(words, font, bg_color, output_path):
+    """Build a PDF with 5 pages, each holding a 5x5 grid of cards."""
     used_gids = set()
     word_gids = []
     for word in words:
@@ -205,50 +221,61 @@ def build_pdf(words, font, output_path):
     ).encode("ascii")
     type0_id = add_object(type0_body)
 
-    # Layout geometry.
-    grid_width = PAGE_WIDTH - 2 * MARGIN
-    grid_height = PAGE_HEIGHT - 2 * MARGIN
-    tile_width = grid_width / COLS
-    tile_height = grid_height / ROWS
+    # Карты заполняют лист от края до края, между ними — белый зазор CARD_GAP.
+    card_width = (PAGE_WIDTH - CARD_GAP * (COLS - 1)) / COLS
+    card_height = (PAGE_HEIGHT - CARD_GAP * (ROWS - 1)) / ROWS
     max_font_size = 18.0
     padding = 5.0
     vertical_center_factor = (font.ascent + font.descent) / 2.0 / font.units_per_em
+    inset = BORDER_WIDTH / 2.0
 
     page_ids = []
-    page_count = len(word_gids) // WORDS_PER_PAGE
+    page_count = len(word_gids) // CARDS_PER_PAGE
     for page_index in range(page_count):
-        start = page_index * WORDS_PER_PAGE
-        page_words = word_gids[start:start + WORDS_PER_PAGE]
+        start = page_index * CARDS_PER_PAGE
+        page_words = word_gids[start:start + CARDS_PER_PAGE]
 
         commands = []
-        commands.append("0 G 0.5 w")
-        # Draw the 5x5 grid.
-        for c in range(COLS + 1):
-            x = MARGIN + c * tile_width
-            commands.append(f"{x:.2f} {MARGIN:.2f} m {x:.2f} {PAGE_HEIGHT - MARGIN:.2f} l S")
-        for r in range(ROWS + 1):
-            y = MARGIN + r * tile_height
-            commands.append(f"{MARGIN:.2f} {y:.2f} m {PAGE_WIDTH - MARGIN:.2f} {y:.2f} l S")
+        # Белый фон листа (зазоры между картами остаются белыми).
+        commands.append("1 1 1 rg")
+        commands.append(f"0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f} re f")
 
-        commands.append("0 g")
         for idx, gids in enumerate(page_words):
             row = idx // COLS
             col = idx % COLS
+            card_left = col * (card_width + CARD_GAP)
+            card_top = PAGE_HEIGHT - row * (card_height + CARD_GAP)
+            card_bottom = card_top - card_height
+            center_x = card_left + card_width / 2.0
+            center_y = card_bottom + card_height / 2.0
+
+            # Фон карты.
+            commands.append(rgb_op("rg", bg_color))
+            commands.append(
+                f"{card_left:.2f} {card_bottom:.2f} "
+                f"{card_width:.2f} {card_height:.2f} re f"
+            )
+
+            # Рамка карты (вписана внутрь, чтобы не съедать белый зазор).
+            commands.append(rgb_op("RG", BORDER_COLOR))
+            commands.append(f"{BORDER_WIDTH:.2f} w")
+            commands.append(
+                f"{card_left + inset:.2f} {card_bottom + inset:.2f} "
+                f"{card_width - 2 * inset:.2f} {card_height - 2 * inset:.2f} re S"
+            )
+
+            # Текст по центру карты.
             text_units = sum(font.width_units(g) for g in gids)
             if text_units <= 0:
                 continue
-            available_width = tile_width - 2 * padding
+            available_width = card_width - 2 * padding - BORDER_WIDTH
             font_size = min(max_font_size, available_width * 1000.0 / text_units)
-
             text_width = text_units * font_size / 1000.0
-            tile_center_x = MARGIN + col * tile_width + tile_width / 2.0
-            tile_top_y = PAGE_HEIGHT - MARGIN - row * tile_height
-            tile_center_y = tile_top_y - tile_height / 2.0
-
-            text_x = tile_center_x - text_width / 2.0
-            baseline_y = tile_center_y - vertical_center_factor * font_size
-
+            text_x = center_x - text_width / 2.0
+            baseline_y = center_y - vertical_center_factor * font_size
             hex_text = "".join(f"{g:04X}" for g in gids)
+
+            commands.append(rgb_op("rg", TEXT_COLOR))
             commands.append(
                 f"BT /F1 {font_size:.2f} Tf {text_x:.2f} {baseline_y:.2f} Td "
                 f"<{hex_text}> Tj ET"
@@ -305,10 +332,10 @@ def build_pdf(words, font, output_path):
 
 def main():
     font = TrueTypeFont(FONT_PATH)
-    for source_file, pdf_file in DOCUMENTS:
+    for source_file, pdf_file, bg_color in DOCUMENTS:
         words = read_words(source_file, WORDS_PER_DOC)
-        build_pdf(words, font, pdf_file)
-        print(f"{pdf_file}: {len(words)} words, {PAGES_PER_DOC} pages")
+        build_pdf(words, font, bg_color, pdf_file)
+        print(f"{pdf_file}: {len(words)} cards, {PAGES_PER_DOC} pages")
 
 
 if __name__ == "__main__":
