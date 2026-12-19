@@ -1,3 +1,5 @@
+import os
+import struct
 import zlib
 
 # --- Размеры и сетка ---
@@ -11,121 +13,107 @@ GAP_PX = 1
 PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
 
-# --- Параметры рубашки ---
-# Цвета задаются в RGB, значения от 0 до 1.
-CARD_BG_COLOR = (0.08, 0.18, 0.42)        # основной фон рубашки (тёмно-синий)
-BORDER_COLOR = (0.02, 0.05, 0.12)         # цвет внешней рамки карты
-PATTERN_COLOR = (0.28, 0.45, 0.72)        # цвет узора-сетки
-ACCENT_COLOR = (0.85, 0.76, 0.46)         # цвет внутренней рамки и медальона (золотистый)
-
-BORDER_WIDTH = 2.5                        # толщина внешней рамки карты, pt
-FRAME_MARGIN = 6.0                        # отступ внутренней рамки от края карты, pt
-FRAME_WIDTH = 1.2                         # толщина внутренней рамки, pt
-PATTERN_STEP = 13.0                       # шаг диагональной сетки узора, pt
-PATTERN_LINE_WIDTH = 0.6                  # толщина линий узора, pt
-MEDALLION_RADIUS = 30.0                   # радиус большого ромба в центре, pt
-MEDALLION_INNER_SCALE = 0.68              # размер второго ромба относительно большого
-MEDALLION_CENTER_SCALE = 0.32             # размер центрального ромба относительно большого
-MEDALLION_LINE_WIDTH = 1.4                # толщина контура медальона, pt
-
+# --- Рубашка ---
+IMAGE_FILE = "Soslovica_back.jpeg"
 OUTPUT_FILE = "backs.pdf"
+
+# Как вписывать изображение в карту:
+# "stretch" — заполнить карту целиком (возможны небольшие искажения пропорций);
+# "cover"   — заполнить карту с сохранением пропорций, лишнее обрезается;
+# "contain" — вписать целиком с сохранением пропорций, по краям останется фон.
+IMAGE_FIT = "stretch"
+CARD_BG_COLOR = (1.0, 1.0, 1.0)  # фон карты для режима "contain"
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def read_jpeg_info(path):
+    """Return (width, height, components) from a JPEG file."""
+    with open(path, "rb") as f:
+        data = f.read()
+
+    i = 2
+    sof_markers = {
+        0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6,
+        0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+    }
+    while i < len(data) - 1:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        while i < len(data) and data[i] == 0xFF:
+            i += 1
+        if i >= len(data):
+            break
+        marker = data[i]
+        i += 1
+
+        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+            continue
+        if i + 2 > len(data):
+            break
+        segment_length = struct.unpack_from(">H", data, i)[0]
+
+        if marker in sof_markers:
+            if i + 8 > len(data):
+                break
+            height, width = struct.unpack_from(">HH", data, i + 3)
+            components = data[i + 7]
+            return width, height, components
+
+        if marker == 0xDA:  # start of scan; no SOF found before it
+            break
+        i += segment_length
+
+    raise ValueError(f"Cannot read JPEG dimensions from {path}")
 
 
 def rgb_op(op, color):
     return f"{color[0]:.3f} {color[1]:.3f} {color[2]:.3f} {op}"
 
 
-def diamond_path(cx, cy, r):
-    return (
-        f"{cx:.2f} {cy + r:.2f} m "
-        f"{cx + r:.2f} {cy:.2f} l "
-        f"{cx:.2f} {cy - r:.2f} l "
-        f"{cx - r:.2f} {cy:.2f} l h"
-    )
+def image_placement(left, bottom, card_width, card_height, img_width, img_height):
+    """Return (x, y, draw_width, draw_height) for the selected fit mode."""
+    if IMAGE_FIT == "stretch":
+        return left, bottom, card_width, card_height
 
+    if IMAGE_FIT == "cover":
+        scale = max(card_width / img_width, card_height / img_height)
+    elif IMAGE_FIT == "contain":
+        scale = min(card_width / img_width, card_height / img_height)
+    else:
+        raise ValueError(f"Unknown IMAGE_FIT: {IMAGE_FIT!r}")
 
-def draw_card_back(commands, left, bottom, width, height):
-    right = left + width
-    top = bottom + height
-    cx = left + width / 2.0
-    cy = bottom + height / 2.0
-
-    # Фон карты.
-    commands.append(rgb_op("rg", CARD_BG_COLOR))
-    commands.append(f"{left:.2f} {bottom:.2f} {width:.2f} {height:.2f} re f")
-
-    # Внешняя рамка карты (внутри её границ).
-    inset = BORDER_WIDTH / 2.0
-    commands.append(rgb_op("RG", BORDER_COLOR))
-    commands.append(f"{BORDER_WIDTH:.2f} w")
-    commands.append(
-        f"{left + inset:.2f} {bottom + inset:.2f} "
-        f"{width - 2 * inset:.2f} {height - 2 * inset:.2f} re S"
-    )
-
-    # Область внутри внутренней рамки.
-    inner_x = left + FRAME_MARGIN
-    inner_y = bottom + FRAME_MARGIN
-    inner_w = width - 2 * FRAME_MARGIN
-    inner_h = height - 2 * FRAME_MARGIN
-
-    # Внутренняя рамка.
-    frame_inset = FRAME_WIDTH / 2.0
-    commands.append(rgb_op("RG", ACCENT_COLOR))
-    commands.append(f"{FRAME_WIDTH:.2f} w")
-    commands.append(
-        f"{inner_x + frame_inset:.2f} {inner_y + frame_inset:.2f} "
-        f"{inner_w - 2 * frame_inset:.2f} {inner_h - 2 * frame_inset:.2f} re S"
-    )
-
-    # Узор и медальон обрезаются по внутренней области.
-    commands.append("q")
-    commands.append(
-        f"{inner_x + FRAME_WIDTH:.2f} {inner_y + FRAME_WIDTH:.2f} "
-        f"{inner_w - 2 * FRAME_WIDTH:.2f} {inner_h - 2 * FRAME_WIDTH:.2f} re W n"
-    )
-
-    # Диагональная сетка (ромбы), как на классической рубашке карт.
-    commands.append(rgb_op("RG", PATTERN_COLOR))
-    commands.append(f"{PATTERN_LINE_WIDTH:.2f} w")
-    inner_x0 = inner_x + FRAME_WIDTH
-    inner_y0 = inner_y + FRAME_WIDTH
-    inner_x1 = inner_x + inner_w - FRAME_WIDTH
-    inner_y1 = inner_y + inner_h - FRAME_WIDTH
-    span = inner_h + inner_w
-    offset = -inner_h
-    while offset <= span:
-        # Линии под +45 градусов.
-        x0 = inner_x0 + offset
-        commands.append(
-            f"{x0:.2f} {inner_y0:.2f} m {x0 + inner_h:.2f} {inner_y1:.2f} l S"
-        )
-        # Линии под -45 градусов.
-        commands.append(
-            f"{x0:.2f} {inner_y1:.2f} m {x0 + inner_h:.2f} {inner_y0:.2f} l S"
-        )
-        offset += PATTERN_STEP
-
-    # Центральный медальон: залитый фоном большой ромб, затем контуры и центр.
-    r1 = MEDALLION_RADIUS
-    commands.append(rgb_op("rg", CARD_BG_COLOR))
-    commands.append(rgb_op("RG", ACCENT_COLOR))
-    commands.append(f"{MEDALLION_LINE_WIDTH:.2f} w")
-    commands.append(diamond_path(cx, cy, r1) + " B")
-
-    commands.append(diamond_path(cx, cy, r1 * MEDALLION_INNER_SCALE) + " S")
-    commands.append(rgb_op("rg", ACCENT_COLOR))
-    commands.append(diamond_path(cx, cy, r1 * MEDALLION_CENTER_SCALE) + " f")
-
-    commands.append("Q")
+    draw_width = img_width * scale
+    draw_height = img_height * scale
+    x = left + (card_width - draw_width) / 2.0
+    y = bottom + (card_height - draw_height) / 2.0
+    return x, y, draw_width, draw_height
 
 
 def build_pdf(output_path):
+    image_path = os.path.join(BASE_DIR, IMAGE_FILE)
+    with open(image_path, "rb") as f:
+        jpeg_data = f.read()
+
+    img_width, img_height, components = read_jpeg_info(image_path)
+    if components == 1:
+        color_space = "/DeviceGray"
+        decode = ""
+    elif components == 3:
+        color_space = "/DeviceRGB"
+        decode = ""
+    elif components == 4:
+        color_space = "/DeviceCMYK"
+        decode = " /Decode [1 0 1 0 1 0 1 0]"
+    else:
+        raise ValueError(f"Unsupported JPEG component count: {components}")
+
     card_width = (PAGE_WIDTH - CARD_GAP * (COLS - 1)) / COLS
     card_height = (PAGE_HEIGHT - CARD_GAP * (ROWS - 1)) / ROWS
 
     commands = []
-    # Белый фон листа.
+    # Белый фон листа (зазоры между картами остаются белыми).
     commands.append("1 1 1 rg")
     commands.append(f"0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f} re f")
 
@@ -134,7 +122,26 @@ def build_pdf(output_path):
             left = col * (card_width + CARD_GAP)
             top = PAGE_HEIGHT - row * (card_height + CARD_GAP)
             bottom = top - card_height
-            draw_card_back(commands, left, bottom, card_width, card_height)
+
+            x, y, draw_width, draw_height = image_placement(
+                left, bottom, card_width, card_height, img_width, img_height
+            )
+
+            commands.append("q")
+            # Обрезаем всё строго по границам карты, чтобы не залезать в зазор.
+            commands.append(
+                f"{left:.2f} {bottom:.2f} {card_width:.2f} {card_height:.2f} re W n"
+            )
+            if IMAGE_FIT == "contain":
+                commands.append(rgb_op("rg", CARD_BG_COLOR))
+                commands.append(
+                    f"{left:.2f} {bottom:.2f} {card_width:.2f} {card_height:.2f} re f"
+                )
+            commands.append(
+                f"{draw_width:.2f} 0 0 {draw_height:.2f} {x:.2f} {y:.2f} cm "
+                f"/BackImage Do"
+            )
+            commands.append("Q")
 
     content = "\n".join(commands).encode("ascii")
     compressed = zlib.compress(content, 9)
@@ -144,15 +151,24 @@ def build_pdf(output_path):
         + b"\nendstream"
     )
 
+    image_body = (
+        f"<< /Type /XObject /Subtype /Image "
+        f"/Width {img_width} /Height {img_height} "
+        f"/ColorSpace {color_space} /BitsPerComponent 8 "
+        f"/Filter /DCTDecode{decode} /Length {len(jpeg_data)} >>\nstream\n"
+    ).encode("ascii") + jpeg_data + b"\nendstream"
+
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         (
             f"<< /Type /Page /Parent 2 0 R "
             f"/MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] "
-            f"/Resources << >> /Contents 4 0 R >>"
+            f"/Resources << /XObject << /BackImage 5 0 R >> >> "
+            f"/Contents 4 0 R >>"
         ).encode("ascii"),
         content_body,
+        image_body,
     ]
 
     out = bytearray()
@@ -181,7 +197,7 @@ def build_pdf(output_path):
 
 def main():
     build_pdf(OUTPUT_FILE)
-    print(f"{OUTPUT_FILE}: 1 page, {COLS * ROWS} card backs")
+    print(f"{OUTPUT_FILE}: 1 page, {COLS * ROWS} card backs from {IMAGE_FILE}")
 
 
 if __name__ == "__main__":

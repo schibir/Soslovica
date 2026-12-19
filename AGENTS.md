@@ -17,7 +17,8 @@ internet access or `pip install` is required.
 | `rus_nouns_freq_56k.txt` | Source dictionary: 56,403 Russian nouns, one word per line, sorted by frequency, UTF-8. Do not modify. |
 | `generate_dict.py` | Randomly samples words from the dictionary and writes `green.txt`, `yellow.txt`, `red.txt`. |
 | `generate_pdf.py` | Generates `green.pdf`, `yellow.pdf`, `red.pdf` — 125 colored card fronts per document. |
-| `generate_backs_pdf.py` | Generates `backs.pdf` — one sheet with 25 identical card backs. |
+| `generate_backs_pdf.py` | Generates `backs.pdf` — one sheet with 25 identical card backs from `Soslovica_back.jpeg`. |
+| `Soslovica_back.jpeg` | Source image for the card back design (864 × 1152, baseline JPEG). |
 | `green.txt`, `yellow.txt`, `red.txt` | Current word sets, 125 lines each, UTF-8. |
 | `green.pdf`, `yellow.pdf`, `red.pdf` | Card fronts: 5 pages × 25 cards = 125 cards per document. |
 | `backs.pdf` | Card backs: 1 page × 25 cards. |
@@ -117,50 +118,46 @@ DOCUMENTS = [
 
 ## generate_backs_pdf.py — Card Backs
 
-Generates `backs.pdf`: one A4 sheet, 5 × 5 grid, 25 identical card backs.
-The layout and gap match `generate_pdf.py`.
-
-The back design is vector-drawn in the style of classic playing cards:
-
-- dark blue background;
-- outer card border;
-- inner golden frame;
-- diagonal diamond lattice;
-- central diamond medallion with outlines and a filled center.
+Generates `backs.pdf`: one A4 sheet, 5 × 5 grid, 25 identical card backs made
+from `Soslovica_back.jpeg`. The layout and gap match `generate_pdf.py`.
 
 Main settings:
 
 ```python
-CARD_BG_COLOR          = (0.08, 0.18, 0.42)  # card back background
-BORDER_COLOR           = (0.02, 0.05, 0.12)  # outer border
-PATTERN_COLOR          = (0.28, 0.45, 0.72)  # lattice pattern
-ACCENT_COLOR           = (0.85, 0.76, 0.46)  # inner frame and medallion
+IMAGE_FILE   = "Soslovica_back.jpeg"
+OUTPUT_FILE  = "backs.pdf"
+GAP_PX       = 1
+PX_TO_PT     = 0.75
+CARD_GAP     = GAP_PX * PX_TO_PT
 
-BORDER_WIDTH           = 2.5    # outer border thickness, pt
-FRAME_MARGIN           = 6.0    # inner frame offset from card edge, pt
-FRAME_WIDTH            = 1.2    # inner frame thickness, pt
-PATTERN_STEP           = 13.0   # diagonal grid step, pt
-PATTERN_LINE_WIDTH     = 0.6    # grid line thickness, pt
-MEDALLION_RADIUS       = 30.0   # large diamond radius, pt
-MEDALLION_INNER_SCALE  = 0.68
-MEDALLION_CENTER_SCALE = 0.32
-MEDALLION_LINE_WIDTH   = 1.4
-OUTPUT_FILE            = "backs.pdf"
+# "stretch" — fill the card completely (slight aspect distortion);
+# "cover"   — fill the card, preserve aspect, crop the excess;
+# "contain" — fit the whole image, preserve aspect, leave background at edges.
+IMAGE_FIT     = "stretch"
+CARD_BG_COLOR = (1.0, 1.0, 1.0)  # card background for "contain"
 ```
+
+The JPEG is embedded once into the PDF as a DCTDecode image XObject and reused
+for all 25 cards. Each card is clipped to its exact bounds so the image never
+bleeds into the white cutting gap.
 
 ## How PDF Generation Works
 
 Neither PDF script uses third-party libraries:
 
-- PDF objects are assembled manually (Catalog, Pages, Page, Contents, fonts);
+- PDF objects are assembled manually (Catalog, Pages, Page, Contents, fonts,
+  images);
 - the content stream is compressed with `zlib` (`FlateDecode`);
 - a valid `xref` table and `trailer` are written;
 - `generate_pdf.py` additionally parses the TTF tables `cmap` (formats 4 and 12),
   `head`, `hhea`, and `hmtx` to obtain glyph IDs and character widths;
-- text is output in Identity-H encoding as 4-digit hex glyph IDs.
+- text is output in Identity-H encoding as 4-digit hex glyph IDs;
+- `generate_backs_pdf.py` reads the JPEG dimensions from its SOF marker and
+  embeds the original JPEG bytes as a `DCTDecode` image XObject.
 
-Because PDFs are built manually, no ReportLab, fpdf, etc. is needed. The system
-only needs Python 3 and `C:\Windows\Fonts\arial.ttf` (a standard Windows font).
+Because PDFs are built manually, no ReportLab, fpdf, etc. is needed. Front
+generation needs Python 3 and `C:\Windows\Fonts\arial.ttf` (a standard Windows
+font); back generation needs only Python 3 and the JPEG.
 
 ## Verification
 
@@ -173,7 +170,8 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
 - PDFs can be opened in Adobe Acrobat/Edge. If needed, render the first page
   via WinRT `Windows.Data.Pdf` (used during development).
 - Visual checks: cards reach the sheet edges, a white gap is visible between
-  cards, words/patterns stay inside borders, and Cyrillic renders correctly.
+  cards, words stay inside borders, the back image is not distorted or cropped
+  unexpectedly, and Cyrillic renders correctly.
 
 ## Gotchas and Important Details
 
@@ -195,11 +193,19 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
   individually to fit the word length.
 - **Card backs are not tied to set colors** — they are identical for all cards,
   as requested.
+- **Card-back aspect ratio:** `IMAGE_FIT` controls how the JPEG fills a card.
+  `"stretch"` uses the whole image but slightly distorts it (image is 3:4, card
+  is about 0.705:1); `"cover"` preserves proportions and crops the edges;
+  `"contain"` preserves proportions and leaves background bars.
+- **JPEG requirements:** the back image must be a baseline or progressive JPEG.
+  Its dimensions and component count are read from the SOF marker, so replacing
+  it with another JPEG of any size works without code changes.
 
 ## Current State
 
 - Dictionaries and PDFs are rebuilt; each set has 125 words up to 10 characters
   long.
-- `backs.pdf` contains 25 identical card backs.
+- `backs.pdf` contains 25 identical card backs generated from
+  `Soslovica_back.jpeg`.
 - Git repository initialized; recent commits: `Generate backs`,
   `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.
