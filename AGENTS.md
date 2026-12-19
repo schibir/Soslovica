@@ -1,0 +1,205 @@
+# Soslovica — Project Notes
+
+## What This Is
+
+A small generator of word cards for a game/quiz. Words are sampled from a
+Russian noun frequency dictionary, split into three sets (`green`, `yellow`,
+`red`), and rendered as printable cut-out cards in PDF.
+
+The project uses pure Python 3.10 with no third-party dependencies. PDFs are
+assembled manually (PDF structure, with the Arial font embedded), so no
+internet access or `pip install` is required.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `rus_nouns_freq_56k.txt` | Source dictionary: 56,403 Russian nouns, one word per line, sorted by frequency, UTF-8. Do not modify. |
+| `generate_dict.py` | Randomly samples words from the dictionary and writes `green.txt`, `yellow.txt`, `red.txt`. |
+| `generate_pdf.py` | Generates `green.pdf`, `yellow.pdf`, `red.pdf` — 125 colored card fronts per document. |
+| `generate_backs_pdf.py` | Generates `backs.pdf` — one sheet with 25 identical card backs. |
+| `green.txt`, `yellow.txt`, `red.txt` | Current word sets, 125 lines each, UTF-8. |
+| `green.pdf`, `yellow.pdf`, `red.pdf` | Card fronts: 5 pages × 25 cards = 125 cards per document. |
+| `backs.pdf` | Card backs: 1 page × 25 cards. |
+| `.gitignore` | Ignores `*.pyc`. |
+
+## Quick Workflow
+
+```powershell
+# 1. Rebuild word sets (random sampling)
+python generate_dict.py
+
+# 2. Rebuild front PDFs from the new words
+python generate_pdf.py
+
+# 3. Rebuild card backs if needed
+python generate_backs_pdf.py
+```
+
+Order matters: `generate_pdf.py` reads the already generated `*.txt` files.
+Running it alone leaves the PDFs with the old words.
+
+## generate_dict.py
+
+Constants at the top of the file:
+
+```python
+green_begin = 0
+green_end = 1000
+yellow_begin = 1000
+yellow_end = 3000
+red_begin = 3000
+red_end = 10000
+max_word_length = 10
+```
+
+Logic:
+
+- the dictionary is read as UTF-8 (with a `cp1251` fallback);
+- for each set, a slice of the original dictionary `[begin:end]` is taken —
+  the bounds are indices in the source file, not counts of matching words;
+- words longer than `max_word_length` (currently 10 characters) are filtered out;
+- 125 words are randomly chosen from the remainder (`random.sample`);
+- the result is written one word per line in UTF-8.
+
+Note: the ranges meet at their boundaries (`end` is exclusive), so words are
+not duplicated across sets.
+
+## generate_pdf.py — Card Fronts
+
+### Layout
+
+- A4: `595.28 × 841.89` pt (PDF points, 1 pt = 1/72 inch).
+- 5 × 5 grid, 25 cards per page.
+- 5 pages per document, 125 cards total.
+- Cards fill the sheet edge to edge with no outer margins.
+- Between cards there is a white gap `CARD_GAP`, 1 px = 0.75 pt by default.
+  The gap serves as a cutting guide.
+- The card border is drawn inset by half its width so it does not consume the
+  white gap.
+
+### Appearance Settings
+
+```python
+GAP_PX = 1
+PX_TO_PT = 0.75
+CARD_GAP = GAP_PX * PX_TO_PT
+
+BORDER_WIDTH = 2.5          # card border thickness, pt
+BORDER_COLOR = (0, 0, 0)    # border color, RGB 0..1
+TEXT_COLOR = (0, 0, 0)      # text color
+
+GREEN_BG_COLOR  = (0.65, 0.92, 0.65)
+YELLOW_BG_COLOR = (1.00, 0.95, 0.55)
+RED_BG_COLOR    = (1.00, 0.62, 0.62)
+```
+
+The document list is defined in `DOCUMENTS`:
+
+```python
+DOCUMENTS = [
+    ("green.txt", "green.pdf", GREEN_BG_COLOR),
+    ("yellow.txt", "yellow.pdf", YELLOW_BG_COLOR),
+    ("red.txt", "red.pdf", RED_BG_COLOR),
+]
+```
+
+### Card Text
+
+- Each word is centered on its card.
+- The font size is chosen automatically: at most 18 pt and no wider than the
+  card minus padding and border.
+- Uses `C:\Windows\Fonts\arial.ttf`; the font is embedded in the PDF
+  (Type0 / CIDFontType2 / Identity-H), so Cyrillic renders and prints correctly
+  without installing fonts on another machine.
+- Each document uses the same embedded font, but glyphs and widths are collected
+  from the words actually used.
+
+## generate_backs_pdf.py — Card Backs
+
+Generates `backs.pdf`: one A4 sheet, 5 × 5 grid, 25 identical card backs.
+The layout and gap match `generate_pdf.py`.
+
+The back design is vector-drawn in the style of classic playing cards:
+
+- dark blue background;
+- outer card border;
+- inner golden frame;
+- diagonal diamond lattice;
+- central diamond medallion with outlines and a filled center.
+
+Main settings:
+
+```python
+CARD_BG_COLOR          = (0.08, 0.18, 0.42)  # card back background
+BORDER_COLOR           = (0.02, 0.05, 0.12)  # outer border
+PATTERN_COLOR          = (0.28, 0.45, 0.72)  # lattice pattern
+ACCENT_COLOR           = (0.85, 0.76, 0.46)  # inner frame and medallion
+
+BORDER_WIDTH           = 2.5    # outer border thickness, pt
+FRAME_MARGIN           = 6.0    # inner frame offset from card edge, pt
+FRAME_WIDTH            = 1.2    # inner frame thickness, pt
+PATTERN_STEP           = 13.0   # diagonal grid step, pt
+PATTERN_LINE_WIDTH     = 0.6    # grid line thickness, pt
+MEDALLION_RADIUS       = 30.0   # large diamond radius, pt
+MEDALLION_INNER_SCALE  = 0.68
+MEDALLION_CENTER_SCALE = 0.32
+MEDALLION_LINE_WIDTH   = 1.4
+OUTPUT_FILE            = "backs.pdf"
+```
+
+## How PDF Generation Works
+
+Neither PDF script uses third-party libraries:
+
+- PDF objects are assembled manually (Catalog, Pages, Page, Contents, fonts);
+- the content stream is compressed with `zlib` (`FlateDecode`);
+- a valid `xref` table and `trailer` are written;
+- `generate_pdf.py` additionally parses the TTF tables `cmap` (formats 4 and 12),
+  `head`, `hhea`, and `hmtx` to obtain glyph IDs and character widths;
+- text is output in Identity-H encoding as 4-digit hex glyph IDs.
+
+Because PDFs are built manually, no ReportLab, fpdf, etc. is needed. The system
+only needs Python 3 and `C:\Windows\Fonts\arial.ttf` (a standard Windows font).
+
+## Verification
+
+- Quick word count check:
+
+```powershell
+python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
+```
+
+- PDFs can be opened in Adobe Acrobat/Edge. If needed, render the first page
+  via WinRT `Windows.Data.Pdf` (used during development).
+- Visual checks: cards reach the sheet edges, a white gap is visible between
+  cards, words/patterns stay inside borders, and Cyrillic renders correctly.
+
+## Gotchas and Important Details
+
+- **Windows locks open PDFs against overwrite.** If `green.pdf` is open in
+  Acrobat, `generate_pdf.py` fails with `PermissionError`. Close the file and
+  rerun the script.
+- **Run `generate_dict.py` before `generate_pdf.py`.** Otherwise the PDFs are
+  built from the old `*.txt` files.
+- **Do not modify `rus_nouns_freq_56k.txt`.** It is the source data; word order
+  determines the ranges.
+- **Ranges are line-index based**, not word counts. After the length filter,
+  each set still gets 125 matching words if enough are available.
+- **A 1 px gap equals 0.75 pt**, not a physical printer pixel. At 300 dpi it is
+  about 3 printer dots wide. That is enough for cutting; adjust `GAP_PX` /
+  `PX_TO_PT` if needed.
+- **Arial** is used for Cyrillic support. If replacing the font, verify it has
+  the required glyphs and is TrueType (not CFF/OTF).
+- **All cards in a document share the same size**, but text is scaled
+  individually to fit the word length.
+- **Card backs are not tied to set colors** — they are identical for all cards,
+  as requested.
+
+## Current State
+
+- Dictionaries and PDFs are rebuilt; each set has 125 words up to 10 characters
+  long.
+- `backs.pdf` contains 25 identical card backs.
+- Git repository initialized; recent commits: `Generate backs`,
+  `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.
