@@ -20,26 +20,23 @@ GAP_PX = 1
 PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
 
-# Толщина рамки каждой карты (в пунктах PDF, 1 pt = 1/72 дюйма).
-BORDER_WIDTH = 7
-# Цвет рамки карт в RGB, значения от 0 до 1.
-BORDER_COLOR = (0.5, 0.7, 0.6)
 # Цвет текста в RGB.
 TEXT_COLOR = (0.0, 0.0, 0.0)
 # Максимальный размер шрифта на карте, pt.
-MAX_FONT_SIZE = 22.0
+MAX_FONT_SIZE = 20.0
 # Утолщение штрихов шрифта (доля от размера шрифта; 0 — без утолщения).
 TEXT_STROKE_RATIO = 0.02
+# Ширина безопасной зоны для текста как доля ширины карты.
+# Рамка на картинках толстая, поэтому текст не должен доходить до краёв.
+TEXT_AREA_WIDTH_RATIO = 0.64
+# Дополнительный отступ внутри безопасной зоны, pt.
+TEXT_PADDING = 2.0
 
-# Цвета фона карт для каждого документа (RGB, от 0 до 1).
-GREEN_BG_COLOR = (0.65, 0.92, 0.65)
-YELLOW_BG_COLOR = (1.0, 0.95, 0.55)
-RED_BG_COLOR = (1.0, 0.62, 0.62)
-
+# Пары: файл слов, картинка-шаблон карты, выходной PDF.
 DOCUMENTS = [
-    ("green.txt", "green.pdf", GREEN_BG_COLOR),
-    ("yellow.txt", "yellow.pdf", YELLOW_BG_COLOR),
-    ("red.txt", "red.pdf", RED_BG_COLOR),
+    ("green.txt", "green.jpeg", "green.pdf"),
+    ("yellow.txt", "yellow.jpeg", "yellow.pdf"),
+    ("red.txt", "red.jpeg", "red.pdf"),
 ]
 
 
@@ -166,7 +163,48 @@ def rgb_op(op, color):
     return f"{color[0]:.3f} {color[1]:.3f} {color[2]:.3f} {op}"
 
 
-def build_pdf(words, font, bg_color, output_path):
+def read_jpeg_info(path):
+    """Return (width, height, components) from a JPEG file."""
+    with open(path, "rb") as f:
+        data = f.read()
+
+    i = 2
+    sof_markers = {
+        0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6,
+        0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+    }
+    while i < len(data) - 1:
+        if data[i] != 0xFF:
+            i += 1
+            continue
+        while i < len(data) and data[i] == 0xFF:
+            i += 1
+        if i >= len(data):
+            break
+        marker = data[i]
+        i += 1
+
+        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+            continue
+        if i + 2 > len(data):
+            break
+        segment_length = struct.unpack_from(">H", data, i)[0]
+
+        if marker in sof_markers:
+            if i + 8 > len(data):
+                break
+            height, width = struct.unpack_from(">HH", data, i + 3)
+            components = data[i + 7]
+            return width, height, components
+
+        if marker == 0xDA:  # start of scan; no SOF found before it
+            break
+        i += segment_length
+
+    raise ValueError(f"Cannot read JPEG dimensions from {path}")
+
+
+def build_pdf(words, font, image_path, output_path):
     """Build a PDF with 5 pages, each holding a 5x5 grid of cards."""
     used_gids = set()
     word_gids = []
@@ -177,8 +215,23 @@ def build_pdf(words, font, bg_color, output_path):
 
     bbox = [font.x_min, font.y_min, font.x_max, font.y_max]
 
-    # Object 1: Catalog, 2: Pages, 3: Type0 Font, 4: CIDFont,
-    # 5: FontDescriptor, 6: FontFile2.
+    with open(image_path, "rb") as f:
+        jpeg_data = f.read()
+    img_width, img_height, components = read_jpeg_info(image_path)
+    if components == 1:
+        image_color_space = "/DeviceGray"
+        image_decode = ""
+    elif components == 3:
+        image_color_space = "/DeviceRGB"
+        image_decode = ""
+    elif components == 4:
+        image_color_space = "/DeviceCMYK"
+        image_decode = " /Decode [1 0 1 0 1 0 1 0]"
+    else:
+        raise ValueError(f"Unsupported JPEG component count: {components}")
+
+    # Object 1: Catalog, 2: Pages, 3: FontFile2, 4: FontDescriptor,
+    # 5: CIDFont, 6: Type0 Font, 7: card image.
     objects = []
 
     def add_object(body):
@@ -228,13 +281,19 @@ def build_pdf(words, font, bg_color, output_path):
     ).encode("ascii")
     type0_id = add_object(type0_body)
 
+    image_body = (
+        f"<< /Type /XObject /Subtype /Image "
+        f"/Width {img_width} /Height {img_height} "
+        f"/ColorSpace {image_color_space} /BitsPerComponent 8 "
+        f"/Filter /DCTDecode{image_decode} /Length {len(jpeg_data)} >>\nstream\n"
+    ).encode("ascii") + jpeg_data + b"\nendstream"
+    image_id = add_object(image_body)
+
     # Карты заполняют лист от края до края, между ними — белый зазор CARD_GAP.
     card_width = (PAGE_WIDTH - CARD_GAP * (COLS - 1)) / COLS
     card_height = (PAGE_HEIGHT - CARD_GAP * (ROWS - 1)) / ROWS
     max_font_size = MAX_FONT_SIZE
-    padding = 5.0
     vertical_center_factor = (font.ascent + font.descent) / 2.0 / font.units_per_em
-    inset = BORDER_WIDTH / 2.0
 
     page_ids = []
     page_count = len(word_gids) // CARDS_PER_PAGE
@@ -256,26 +315,23 @@ def build_pdf(words, font, bg_color, output_path):
             center_x = card_left + card_width / 2.0
             center_y = card_bottom + card_height / 2.0
 
-            # Фон карты.
-            commands.append(rgb_op("rg", bg_color))
+            # Картинка-шаблон карты, обрезанная строго по её границам.
+            commands.append("q")
             commands.append(
                 f"{card_left:.2f} {card_bottom:.2f} "
-                f"{card_width:.2f} {card_height:.2f} re f"
+                f"{card_width:.2f} {card_height:.2f} re W n"
             )
-
-            # Рамка карты (вписана внутрь, чтобы не съедать белый зазор).
-            commands.append(rgb_op("RG", BORDER_COLOR))
-            commands.append(f"{BORDER_WIDTH:.2f} w")
             commands.append(
-                f"{card_left + inset:.2f} {card_bottom + inset:.2f} "
-                f"{card_width - 2 * inset:.2f} {card_height - 2 * inset:.2f} re S"
+                f"{card_width:.2f} 0 0 {card_height:.2f} "
+                f"{card_left:.2f} {card_bottom:.2f} cm /CardImage Do"
             )
+            commands.append("Q")
 
-            # Текст по центру карты.
+            # Текст по центру безопасной зоны внутри рамки.
             text_units = sum(font.width_units(g) for g in gids)
             if text_units <= 0:
                 continue
-            available_width = card_width - 2 * padding - BORDER_WIDTH
+            available_width = card_width * TEXT_AREA_WIDTH_RATIO - 2 * TEXT_PADDING
             font_size = min(max_font_size, available_width * 1000.0 / text_units)
             text_width = text_units * font_size / 1000.0
             text_x = center_x - text_width / 2.0
@@ -308,7 +364,8 @@ def build_pdf(words, font, bg_color, output_path):
         page_body = (
             f"<< /Type /Page /Parent {pages_id} 0 R "
             f"/MediaBox [0 0 {PAGE_WIDTH} {PAGE_HEIGHT}] "
-            f"/Resources << /Font << /F1 {type0_id} 0 R >> >> "
+            f"/Resources << /Font << /F1 {type0_id} 0 R >> "
+            f"/XObject << /CardImage {image_id} 0 R >> >> "
             f"/Contents {content_id} 0 R >>"
         ).encode("ascii")
         page_id = add_object(page_body)
@@ -347,9 +404,9 @@ def build_pdf(words, font, bg_color, output_path):
 
 def main():
     font = TrueTypeFont(FONT_PATH)
-    for source_file, pdf_file, bg_color in DOCUMENTS:
+    for source_file, image_file, pdf_file in DOCUMENTS:
         words = read_words(source_file, WORDS_PER_DOC)
-        build_pdf(words, font, bg_color, pdf_file)
+        build_pdf(words, font, os.path.join(BASE_DIR, image_file), pdf_file)
         print(f"{pdf_file}: {len(words)} cards, {PAGES_PER_DOC} pages")
 
 

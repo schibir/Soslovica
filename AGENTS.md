@@ -16,7 +16,8 @@ internet access or `pip install` is required.
 | --- | --- |
 | `rus_nouns_freq_56k.txt` | Source dictionary: 56,403 Russian nouns, one word per line, sorted by frequency, UTF-8. Do not modify. |
 | `generate_dict.py` | Randomly samples words from the dictionary and writes `green.txt`, `yellow.txt`, `red.txt`. |
-| `generate_pdf.py` | Generates `green.pdf`, `yellow.pdf`, `red.pdf` — 125 colored card fronts per document. |
+| `generate_pdf.py` | Generates `green.pdf`, `yellow.pdf`, `red.pdf` — 125 card fronts per document using colored frame templates. |
+| `green.jpeg`, `yellow.jpeg`, `red.jpeg` | Card-front frame/background templates (parchment with ornate borders) for the three card sets. |
 | `generate_backs_pdf.py` | Generates `backs.pdf` — one sheet with 25 identical card backs from `Soslovica_back.jpeg`. |
 | `Soslovica_back.jpeg` | Source image for the card back design (864 × 1152, baseline JPEG). |
 | `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf` | Active card-front word font — Monomachus (old-style display font with Cyrillic, all-caps look). |
@@ -80,8 +81,9 @@ not duplicated across sets.
 - Cards fill the sheet edge to edge with no outer margins.
 - Between cards there is a white gap `CARD_GAP`, 1 px = 0.75 pt by default.
   The gap serves as a cutting guide.
-- The card border is drawn inset by half its width so it does not consume the
-  white gap.
+- Each card is filled with its set's JPEG template, clipped to the exact card
+  bounds so it never bleeds into the white gap. The thick frame is part of the
+  image; no extra border is drawn.
 
 ### Appearance Settings
 
@@ -90,32 +92,32 @@ GAP_PX = 1
 PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
 
-BORDER_WIDTH = 2.5          # card border thickness, pt
-BORDER_COLOR = (0, 0, 0)    # border color, RGB 0..1
-TEXT_COLOR = (0, 0, 0)      # text color
-MAX_FONT_SIZE = 22.0        # maximum font size on a card, pt
-TEXT_STROKE_RATIO = 0.02    # extra stroke weight as a fraction of font size (0 = off)
-
-GREEN_BG_COLOR  = (0.65, 0.92, 0.65)
-YELLOW_BG_COLOR = (1.00, 0.95, 0.55)
-RED_BG_COLOR    = (1.00, 0.62, 0.62)
+TEXT_COLOR = (0, 0, 0)            # text color, RGB 0..1
+MAX_FONT_SIZE = 20.0              # maximum font size on a card, pt
+TEXT_STROKE_RATIO = 0.02          # extra stroke weight as fraction of font size
+TEXT_AREA_WIDTH_RATIO = 0.64      # safe text width as fraction of card width
+TEXT_PADDING = 2.0                # extra inset inside the safe area, pt
 ```
 
-The document list is defined in `DOCUMENTS`:
+The document list is defined in `DOCUMENTS` as `(words, template, pdf)`:
 
 ```python
 DOCUMENTS = [
-    ("green.txt", "green.pdf", GREEN_BG_COLOR),
-    ("yellow.txt", "yellow.pdf", YELLOW_BG_COLOR),
-    ("red.txt", "red.pdf", RED_BG_COLOR),
+    ("green.txt", "green.jpeg", "green.pdf"),
+    ("yellow.txt", "yellow.jpeg", "yellow.pdf"),
+    ("red.txt", "red.jpeg", "red.pdf"),
 ]
 ```
 
 ### Card Text
 
 - Each word is centered on its card.
-- The font size is chosen automatically: at most `MAX_FONT_SIZE` (22 pt) and no
-  wider than the card minus padding and border.
+- The font size is chosen automatically: at most `MAX_FONT_SIZE` (20 pt) and no
+  wider than `TEXT_AREA_WIDTH_RATIO` of the card width (64%) minus
+  `TEXT_PADDING`. The safe width was chosen so long words stay inside the thick
+  ornamental frame.
+- The JPEG template is embedded once per document as a `DCTDecode` image XObject
+  and reused for all 25 cards on each of the 5 pages.
 - Uses `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf`, an old-style Cyrillic
   display font (SIL OFL) chosen by the project owner. The font is embedded in
   the PDF (Type0 / CIDFontType2 / Identity-H), so Cyrillic renders and prints
@@ -163,8 +165,8 @@ Neither PDF script uses third-party libraries:
 - `generate_pdf.py` additionally parses the TTF tables `cmap` (formats 4 and 12),
   `head`, `hhea`, and `hmtx` to obtain glyph IDs and character widths;
 - text is output in Identity-H encoding as 4-digit hex glyph IDs;
-- `generate_backs_pdf.py` reads the JPEG dimensions from its SOF marker and
-  embeds the original JPEG bytes as a `DCTDecode` image XObject.
+- `generate_pdf.py` and `generate_backs_pdf.py` read JPEG dimensions from the
+  SOF marker and embed the original JPEG bytes as `DCTDecode` image XObjects.
 
 Because PDFs are built manually, no ReportLab, fpdf, etc. is needed at runtime.
 Front generation needs Python 3 and the bundled TTF font; back generation needs
@@ -224,6 +226,7 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
 - `backs.pdf` contains 25 identical card backs generated from
   `Soslovica_back.jpeg`.
 - Front PDFs use the Monomachus font with slight stroke emboldening
-  (`TEXT_STROKE_RATIO = 0.02`).
+  (`TEXT_STROKE_RATIO = 0.02`) over `green.jpeg` / `yellow.jpeg` / `red.jpeg`
+  frame templates; text is constrained to the 64% safe width inside the frame.
 - Git repository initialized; recent commits: `Generate backs`,
   `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.
