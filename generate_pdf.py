@@ -2,7 +2,10 @@ import os
 import struct
 import zlib
 
-FONT_PATH = r"C:\Windows\Fonts\arial.ttf"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+FONT_PATH = os.path.join(
+    BASE_DIR, "fonts", "monomachus-1.0-prerelease.ttf", "Monomachus.ttf"
+)
 PAGE_WIDTH = 595.28
 PAGE_HEIGHT = 841.89
 COLS = 5
@@ -23,6 +26,10 @@ BORDER_WIDTH = 7
 BORDER_COLOR = (0.5, 0.7, 0.6)
 # Цвет текста в RGB.
 TEXT_COLOR = (0.0, 0.0, 0.0)
+# Максимальный размер шрифта на карте, pt.
+MAX_FONT_SIZE = 22.0
+# Утолщение штрихов шрифта (доля от размера шрифта; 0 — без утолщения).
+TEXT_STROKE_RATIO = 0.02
 
 # Цвета фона карт для каждого документа (RGB, от 0 до 1).
 GREEN_BG_COLOR = (0.65, 0.92, 0.65)
@@ -224,7 +231,7 @@ def build_pdf(words, font, bg_color, output_path):
     # Карты заполняют лист от края до края, между ними — белый зазор CARD_GAP.
     card_width = (PAGE_WIDTH - CARD_GAP * (COLS - 1)) / COLS
     card_height = (PAGE_HEIGHT - CARD_GAP * (ROWS - 1)) / ROWS
-    max_font_size = 18.0
+    max_font_size = MAX_FONT_SIZE
     padding = 5.0
     vertical_center_factor = (font.ascent + font.descent) / 2.0 / font.units_per_em
     inset = BORDER_WIDTH / 2.0
@@ -276,8 +283,16 @@ def build_pdf(words, font, bg_color, output_path):
             hex_text = "".join(f"{g:04X}" for g in gids)
 
             commands.append(rgb_op("rg", TEXT_COLOR))
+            if TEXT_STROKE_RATIO > 0:
+                stroke_width = font_size * TEXT_STROKE_RATIO
+                commands.append(rgb_op("RG", TEXT_COLOR))
+                commands.append(f"{stroke_width:.2f} w")
+                text_mode = 2  # fill + stroke
+            else:
+                text_mode = 0  # fill only
             commands.append(
-                f"BT /F1 {font_size:.2f} Tf {text_x:.2f} {baseline_y:.2f} Td "
+                f"BT /F1 {font_size:.2f} Tf {text_mode} Tr "
+                f"{text_x:.2f} {baseline_y:.2f} Td "
                 f"<{hex_text}> Tj ET"
             )
 

@@ -19,6 +19,10 @@ internet access or `pip install` is required.
 | `generate_pdf.py` | Generates `green.pdf`, `yellow.pdf`, `red.pdf` — 125 colored card fronts per document. |
 | `generate_backs_pdf.py` | Generates `backs.pdf` — one sheet with 25 identical card backs from `Soslovica_back.jpeg`. |
 | `Soslovica_back.jpeg` | Source image for the card back design (864 × 1152, baseline JPEG). |
+| `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf` | Active card-front word font — Monomachus (old-style display font with Cyrillic, all-caps look). |
+| `fonts/monomachus-1.0-prerelease.ttf/OFL.txt` | SIL Open Font License for Monomachus. |
+| `fonts/BriarCrown-Regular.ttf` | Previous card-front font, kept as an unused alternative. |
+| `fonts/BriarCrown-LICENSE.txt` | License for the Briar Crown font (free for commercial use, PDF embedding allowed). |
 | `green.txt`, `yellow.txt`, `red.txt` | Current word sets, 125 lines each, UTF-8. |
 | `green.pdf`, `yellow.pdf`, `red.pdf` | Card fronts: 5 pages × 25 cards = 125 cards per document. |
 | `backs.pdf` | Card backs: 1 page × 25 cards. |
@@ -89,6 +93,8 @@ CARD_GAP = GAP_PX * PX_TO_PT
 BORDER_WIDTH = 2.5          # card border thickness, pt
 BORDER_COLOR = (0, 0, 0)    # border color, RGB 0..1
 TEXT_COLOR = (0, 0, 0)      # text color
+MAX_FONT_SIZE = 22.0        # maximum font size on a card, pt
+TEXT_STROKE_RATIO = 0.02    # extra stroke weight as a fraction of font size (0 = off)
 
 GREEN_BG_COLOR  = (0.65, 0.92, 0.65)
 YELLOW_BG_COLOR = (1.00, 0.95, 0.55)
@@ -108,13 +114,18 @@ DOCUMENTS = [
 ### Card Text
 
 - Each word is centered on its card.
-- The font size is chosen automatically: at most 18 pt and no wider than the
-  card minus padding and border.
-- Uses `C:\Windows\Fonts\arial.ttf`; the font is embedded in the PDF
-  (Type0 / CIDFontType2 / Identity-H), so Cyrillic renders and prints correctly
-  without installing fonts on another machine.
+- The font size is chosen automatically: at most `MAX_FONT_SIZE` (22 pt) and no
+  wider than the card minus padding and border.
+- Uses `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf`, an old-style Cyrillic
+  display font (SIL OFL) chosen by the project owner. The font is embedded in
+  the PDF (Type0 / CIDFontType2 / Identity-H), so Cyrillic renders and prints
+  correctly without installing fonts on another machine.
+- Text is slightly emboldened with PDF text render mode 2 (fill + stroke).
+  `TEXT_STROKE_RATIO` controls the extra weight; set it to 0 for pure fill.
 - Each document uses the same embedded font, but glyphs and widths are collected
   from the words actually used.
+- `fonts/BriarCrown-Regular.ttf` (converted from OTF to TTF with `otf2ttf`) is
+  kept as an alternative but is no longer used by the script.
 
 ## generate_backs_pdf.py — Card Backs
 
@@ -155,9 +166,9 @@ Neither PDF script uses third-party libraries:
 - `generate_backs_pdf.py` reads the JPEG dimensions from its SOF marker and
   embeds the original JPEG bytes as a `DCTDecode` image XObject.
 
-Because PDFs are built manually, no ReportLab, fpdf, etc. is needed. Front
-generation needs Python 3 and `C:\Windows\Fonts\arial.ttf` (a standard Windows
-font); back generation needs only Python 3 and the JPEG.
+Because PDFs are built manually, no ReportLab, fpdf, etc. is needed at runtime.
+Front generation needs Python 3 and the bundled TTF font; back generation needs
+only Python 3 and the JPEG.
 
 ## Verification
 
@@ -187,8 +198,13 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
 - **A 1 px gap equals 0.75 pt**, not a physical printer pixel. At 300 dpi it is
   about 3 printer dots wide. That is enough for cutting; adjust `GAP_PX` /
   `PX_TO_PT` if needed.
-- **Arial** is used for Cyrillic support. If replacing the font, verify it has
-  the required glyphs and is TrueType (not CFF/OTF).
+- **Font replacement:** the card-front font must be TrueType (not CFF/OTF
+  directly) and contain all required Cyrillic glyphs. `generate_pdf.py` parses
+  `cmap`, `head`, `hhea`, and `hmtx`, and fails if a glyph is missing.
+- **Font license:** Monomachus is distributed under the SIL Open Font License.
+  Briar Crown is free for personal/commercial use and embedding in PDFs is
+  allowed, but its font file may not be redistributed or published as a
+  downloadable font.
 - **All cards in a document share the same size**, but text is scaled
   individually to fit the word length.
 - **Card backs are not tied to set colors** — they are identical for all cards,
@@ -207,5 +223,7 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
   long.
 - `backs.pdf` contains 25 identical card backs generated from
   `Soslovica_back.jpeg`.
+- Front PDFs use the Monomachus font with slight stroke emboldening
+  (`TEXT_STROKE_RATIO = 0.02`).
 - Git repository initialized; recent commits: `Generate backs`,
   `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.
