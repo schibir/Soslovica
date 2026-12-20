@@ -27,6 +27,10 @@ internet access or `pip install` is required.
 | `green.txt`, `yellow.txt`, `red.txt` | Current word sets, 125 lines each, UTF-8. |
 | `green.pdf`, `yellow.pdf`, `red.pdf` | Card fronts: 5 pages × 25 cards = 125 cards per document. |
 | `backs.pdf` | Card backs: 1 page × 25 cards. |
+| `rules.md` | Game rules in Markdown (UTF-8) — source text for the rules booklet. |
+| `rules.jpeg` | Two-panel frame/background template for the rules booklet (1152 × 864 JPEG). |
+| `generate_rules.py` | Generates `rules.pdf` — A4 landscape rules booklet: lays out `rules.md` into the two halves of `rules.jpeg`. |
+| `rules.pdf` | Rules booklet: 3 A4 landscape sheets, each folds in half into two A5 pages (6 pages total). |
 | `.gitignore` | Ignores `*.pyc`. |
 
 ## Quick Workflow
@@ -40,10 +44,14 @@ python generate_pdf.py
 
 # 3. Rebuild card backs if needed
 python generate_backs_pdf.py
+
+# 4. Rebuild the rules booklet after editing rules.md
+python generate_rules.py
 ```
 
 Order matters: `generate_pdf.py` reads the already generated `*.txt` files.
-Running it alone leaves the PDFs with the old words.
+Running it alone leaves the PDFs with the old words. `generate_rules.py` reads
+`rules.md` and `rules.jpeg`; rebuild it whenever `rules.md` changes.
 
 ## generate_dict.py
 
@@ -154,6 +162,43 @@ The JPEG is embedded once into the PDF as a DCTDecode image XObject and reused
 for all 25 cards. Each card is clipped to its exact bounds so the image never
 bleeds into the white cutting gap.
 
+## generate_rules.py — Rules Booklet
+
+Builds `rules.pdf` from `rules.md` (Markdown) and `rules.jpeg`.
+
+- A4 landscape: `841.89 × 595.28` pt. Each sheet is folded in half, so each
+  half (420.95 × 595.28 pt) is one rulebook page. Pages flow left half, right
+  half, then the next sheet.
+- `rules.jpeg` (two ornate frames side by side) is drawn once per sheet as a
+  `DCTDecode` image XObject covering the whole page (`IMAGE_FIT = "stretch"`;
+  `"cover"` / `"contain"` are also supported).
+- Text is placed inside the frame of each half. Margins are fractions of the
+  page size: `SIDE_MARGIN_RATIO = 0.13` from each side of a half,
+  `TOP_MARGIN_RATIO = 0.10`, `BOTTOM_MARGIN_RATIO = 0.10`.
+- Font: Monomachus (`fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf`),
+  embedded the same way as in `generate_pdf.py`; `TrueTypeFont`,
+  `read_jpeg_info` and `rgb_op` are imported from `generate_pdf.py` (so
+  `generate_rules.py` needs `generate_pdf.py` next to it).
+- Markdown support: `#` / `##` / `###` headings, paragraphs, `-` bullet lists,
+  numbered lists (`N.` / `N)`), pipe tables, `>` quotes, inline `**bold**`,
+  `*italic*` and `` `code` ``. There is no bold font face: bold text is drawn
+  slightly thicker with render mode 2 (`BOLD_STROKE_RATIO = 0.055`), normal
+  text uses `STROKE_RATIO = 0.015`.
+
+Main settings: `H1_SIZE = 26`, `H2_SIZE = 15`, `H3_SIZE = 11.5`,
+`BODY_SIZE = 10`, `TABLE_SIZE = 8.8`, `LINE_RATIO = 1.42`,
+`TEXT_COLOR = (0.35, 0.05, 0.02)` (dark brown).
+
+Layout details:
+
+- text is word-wrapped to the width of the panel, no hyphenation;
+- headings keep with the following block (a heading is moved to the next panel
+  rather than left alone at the bottom; for a table the heading stays with the
+  header row and the first data row);
+- tables fill the panel width, columns are sized by content (long cells wrap),
+  with rules under the header and at the bottom;
+- the last sheet's right half stays empty if the text ends on the left half.
+
 ## How PDF Generation Works
 
 Neither PDF script uses third-party libraries:
@@ -184,7 +229,9 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
   via WinRT `Windows.Data.Pdf` (used during development).
 - Visual checks: cards reach the sheet edges, a white gap is visible between
   cards, words stay inside borders, the back image is not distorted or cropped
-  unexpectedly, and Cyrillic renders correctly.
+  unexpectedly, and Cyrillic renders correctly. For `rules.pdf`, check that
+  each half's text stays inside its frame and no heading is stranded at the
+  bottom of a panel.
 
 ## Gotchas and Important Details
 
@@ -228,5 +275,7 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
 - Front PDFs use the Monomachus font with slight stroke emboldening
   (`TEXT_STROKE_RATIO = 0.02`) over `green.jpeg` / `yellow.jpeg` / `red.jpeg`
   frame templates; text is constrained to the 64% safe width inside the frame.
+- `rules.pdf` is built from `rules.md`: 3 A4 landscape sheets = 6 folded pages
+  over the two-panel `rules.jpeg` template.
 - Git repository initialized; recent commits: `Generate backs`,
   `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.
