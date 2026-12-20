@@ -29,7 +29,8 @@ TOP_MARGIN_RATIO = 0.10
 BOTTOM_MARGIN_RATIO = 0.10
 
 # --- Оформление текста ---
-TEXT_COLOR = (0.35, 0.05, 0.02)
+TEXT_COLOR = (0.8, 0.45, 0.25)       # заголовки, маркеры списков, линии таблиц
+BODY_TEXT_COLOR = (0.35, 0.05, 0.02)  # основной текст правил (чуть светлее)
 STROKE_RATIO = 0.015        # лёгкое утолщение обычного текста
 BOLD_STROKE_RATIO = 0.055   # утолщение для **жирного** (в шрифте нет жирного начертания)
 
@@ -247,13 +248,15 @@ class SpacerOp:
 
 
 class LineOp:
-    def __init__(self, words, size, leading, x=0.0, marker=None, marker_x=0.0):
+    def __init__(self, words, size, leading, x=0.0, marker=None, marker_x=0.0,
+                 color=None):
         self.words = words
         self.size = size
         self.leading = leading
         self.x = x
         self.marker = marker
         self.marker_x = marker_x
+        self.color = color if color is not None else TEXT_COLOR
         self.height = leading
         self.keep_with = 0.0
         self.heading_group = None
@@ -267,6 +270,7 @@ class TableOp:
         self.leading = leading
         self.cell_padding = cell_padding
         self.row_padding = row_padding
+        self.color = BODY_TEXT_COLOR
         self.row_heights = []
         for row in rows:
             n_lines = max((len(cell) for cell in row), default=1)
@@ -371,13 +375,14 @@ def build_ops(blocks, font, area_width, area_height):
         elif kind == "p":
             words = words_with_style(inline_runs(payload))
             for ln in wrap_words(words, font, BODY_SIZE, area_width):
-                ops.append(LineOp(ln, BODY_SIZE, BODY_LEADING))
+                ops.append(LineOp(ln, BODY_SIZE, BODY_LEADING, color=BODY_TEXT_COLOR))
             add_spacer(5.0)
         elif kind == "quote":
             indent = 12.0
             words = words_with_style(inline_runs(payload))
             for ln in wrap_words(words, font, QUOTE_SIZE, area_width - indent):
-                ops.append(LineOp(ln, QUOTE_SIZE, QUOTE_SIZE * LINE_RATIO, x=indent))
+                ops.append(LineOp(ln, QUOTE_SIZE, QUOTE_SIZE * LINE_RATIO, x=indent,
+                                  color=BODY_TEXT_COLOR))
             add_spacer(5.0)
         elif kind == "ul":
             indent = 13.0
@@ -388,10 +393,11 @@ def build_ops(blocks, font, area_width, area_height):
                     if idx == 0:
                         ops.append(
                             LineOp(ln, BODY_SIZE, BODY_LEADING, x=indent,
-                                   marker="•", marker_x=7.0)
+                                   marker="•", marker_x=7.0, color=BODY_TEXT_COLOR)
                         )
                     else:
-                        ops.append(LineOp(ln, BODY_SIZE, BODY_LEADING, x=indent))
+                        ops.append(LineOp(ln, BODY_SIZE, BODY_LEADING, x=indent,
+                                          color=BODY_TEXT_COLOR))
                 add_spacer(1.5)
             add_spacer(3.5)
         elif kind == "ol":
@@ -404,10 +410,12 @@ def build_ops(blocks, font, area_width, area_height):
                     if idx == 0:
                         ops.append(
                             LineOp(ln, BODY_SIZE, BODY_LEADING, x=indent,
-                                   marker=marker, marker_x=indent - 4.0)
+                                   marker=marker, marker_x=indent - 4.0,
+                                   color=BODY_TEXT_COLOR)
                         )
                     else:
-                        ops.append(LineOp(ln, BODY_SIZE, BODY_LEADING, x=indent))
+                        ops.append(LineOp(ln, BODY_SIZE, BODY_LEADING, x=indent,
+                                          color=BODY_TEXT_COLOR))
                 add_spacer(1.5)
             add_spacer(3.5)
         elif kind == "table":
@@ -471,10 +479,10 @@ def paginate(ops, area_height):
 VERTICAL_CENTER = None  # вычисляется по шрифту
 
 
-def text_cmds(font, x, baseline, size, text, bold):
+def text_cmds(font, x, baseline, size, text, bold, color):
     hex_text = "".join(f"{font.glyph_id(ch):04X}" for ch in text)
     stroke = size * (BOLD_STROKE_RATIO if bold else STROKE_RATIO)
-    cmds = [rgb_op("rg", TEXT_COLOR), rgb_op("RG", TEXT_COLOR), f"{stroke:.3f} w"]
+    cmds = [rgb_op("rg", color), rgb_op("RG", color), f"{stroke:.3f} w"]
     cmds.append(
         f"BT /F1 {size:.2f} Tf 2 Tr {x:.2f} {baseline:.2f} Td <{hex_text}> Tj ET"
     )
@@ -485,13 +493,14 @@ def draw_line(cmds, op, x0, y_top, font):
     baseline = y_top - op.leading / 2.0 - VERTICAL_CENTER * op.size
     if op.marker:
         mw = measure_text(op.marker, font, op.size)
-        cmds.extend(text_cmds(font, x0 + op.marker_x - mw, baseline, op.size, op.marker, False))
+        cmds.extend(text_cmds(font, x0 + op.marker_x - mw, baseline, op.size,
+                              op.marker, False, TEXT_COLOR))
     x = x0 + op.x
     space_w = measure_text(" ", font, op.size)
     for idx, (word, bold) in enumerate(op.words):
         if idx:
             x += space_w
-        cmds.extend(text_cmds(font, x, baseline, op.size, word, bold))
+        cmds.extend(text_cmds(font, x, baseline, op.size, word, bold, op.color))
         x += measure_text(word, font, op.size)
 
 
@@ -512,7 +521,7 @@ def draw_table(cmds, op, x0, y_top, font, x_right):
                 for w_idx, (word, bold) in enumerate(ln):
                     if w_idx:
                         tx += space_w
-                    cmds.extend(text_cmds(font, tx, baseline, op.size, word, bold))
+                    cmds.extend(text_cmds(font, tx, baseline, op.size, word, bold, op.color))
                     tx += measure_text(word, font, op.size)
                 line_y -= op.leading
             cx += cell_w

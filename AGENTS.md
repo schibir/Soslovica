@@ -187,7 +187,9 @@ Builds `rules.pdf` from `rules.md` (Markdown) and `rules.jpeg`.
 
 Main settings: `H1_SIZE = 26`, `H2_SIZE = 15`, `H3_SIZE = 11.5`,
 `BODY_SIZE = 10`, `TABLE_SIZE = 8.8`, `LINE_RATIO = 1.42`,
-`TEXT_COLOR = (0.35, 0.05, 0.02)` (dark brown).
+`TEXT_COLOR = (0.35, 0.05, 0.02)` (dark brown — headings, list markers,
+table rules) and `BODY_TEXT_COLOR = (0.52, 0.20, 0.10)` (slightly lighter —
+main rules text, list items, tables).
 
 Layout details:
 
