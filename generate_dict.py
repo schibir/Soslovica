@@ -1,11 +1,11 @@
 import random
 
 green_begin = 0
-green_end = 1000
+green_end = 500
 yellow_begin = 1000
-yellow_end = 3000
+yellow_end = 2000
 red_begin = 3000
-red_end = 10000
+red_end = 4000
 
 max_word_length = 10
 
