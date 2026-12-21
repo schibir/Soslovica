@@ -39,7 +39,7 @@ operators), so no internet access or `pip install` is required.
 | `build/rules_page_1_6.pdf`, `build/rules_page_5_2.pdf`, `build/rules_page_3_4.pdf` | Rules booklet sheets: each A4 landscape sheet holds two rules pages (left \| right); 6 pages total, page numbers printed in the bottom corner. |
 | `models/generate_sun_figure.py` | Blender Python generator for the low-poly sun game figure (also sets up studio cameras/lights and exports previews). |
 | `models/sun_figure.blend` | Editable Blender scene: low-poly 12-ray sun figure, studio floor, lights, three-quarter and top cameras. |
-| `models/sun_figure.stl` | Printable STL of the figure only (mm, watertight, 1340 triangles). |
+| `models/sun_figure.stl` | Printable STL of the figure only (mm, watertight, 1736 triangles). |
 | `models/sun_figure_preview.png`, `models/sun_figure_top.png` | Rendered three-quarter and top views of the figure. |
 | `build/` | Output folder for all generated files (`*.txt` word sets, `*.pdf`). Created automatically by the scripts. Holds the internal `build/.image_cache/` (decoded CMYK images). |
 | `.gitignore` | Ignores `*.pyc`, `/build`, and `*.blend1`. |
@@ -269,19 +269,24 @@ Layout details:
 ## 3D Figure — models/
 
 The game figure is a low-poly sun puck generated in Blender 5.3. It is a short
-12-lobed cylinder (top view reads as a sun) with rounded rays and a shallow
-raised, darker centre disc:
+12-lobed cylinder (top view reads as a sun) with rounded rays, a circular
+central recess, and one small round recess on each ray:
 
-- overall diameter across the rounded ray tips: 30 mm (29.63 mm after the
+- overall diameter across the rounded ray tips: 30 mm (29.62 mm after the
   0.28 mm edge chamfer);
 - valley diameter: 21.6 mm;
-- body height: 6.6 mm (about three 2.2 mm coin thicknesses);
-- raised centre: 14.4 mm diameter, +0.55 mm (total height 7.15 mm);
+- body height: 6.6 mm (about three 2.2 mm coin thicknesses); all recesses cut
+  down from the top, so total height stays 6.6 mm;
+- central recess: 14.4 mm diameter, 0.55 mm deep, flat floor tinted darker
+  amber (`SunCenter`);
+- ray recesses: 12 total, one per ray, 2.4 mm diameter, 0.32 mm deep,
+  16-sided, centred 12.2 mm from the centre, with the same darker floor tint;
 - ray silhouette is a smooth cosine wave sampled at 6 points per lobe, so the
   rays are rounded but still faceted and low-poly;
-- flat-shaded facets, one-segment bevel, no subdivision;
-- mesh: 672 vertices / 650 faces, watertight (0 non-manifold edges), 1340
-  exported STL triangles, ~3.55 cm³.
+- flat-shaded facets, one-segment outer bevel, no subdivision; recesses are
+  cut with an exact boolean after the outer chamfer;
+- mesh: 870 vertices / 628 faces, watertight (0 non-manifold edges), 1736
+  exported STL triangles, ~3.35 cm³.
 
 Files:
 
@@ -301,7 +306,8 @@ blender -b --factory-startup --python models/generate_sun_figure.py
 
 The script saves the `.blend` before rendering, so the scene survives an
 interrupted preview render. Materials are display-only (`SunGold` body and
-`SunCenter` hub); they do not affect the STL geometry.
+`SunCenter` recess floors); the recesses are real geometry and the STL keeps
+all depressions regardless of materials.
 
 ## How PDF Generation Works
 

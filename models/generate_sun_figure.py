@@ -10,8 +10,9 @@ Outputs (next to this script):
     sun_figure_top.png      (top view)
 
 The figure is a short 12-lobed sun puck: 30 mm across the rounded ray tips,
-6.6 mm high (about three coin thicknesses), with a shallow raised central
-disc. Model units are millimetres (1 Blender unit = 1 mm).
+6.6 mm high (about three coin thicknesses), with a shallow circular central
+recess and one small round recess on each ray. Model units are millimetres
+(1 Blender unit = 1 mm).
 """
 
 import math
@@ -32,8 +33,12 @@ R_OUTER = 15.0          # rounded ray tips -> 30 mm overall diameter
 R_INNER = 10.8          # valleys -> 21.6 mm across
 PROFILE_SAMPLES_PER_RAY = 6
 BODY_HEIGHT = 6.6       # ~3x a 2.2 mm coin
-HUB_RADIUS = 7.2
-HUB_HEIGHT = 0.55
+CENTER_RECESS_RADIUS = 7.2
+CENTER_RECESS_DEPTH = 0.55
+RAY_RECESS_RADIUS = 1.2
+RAY_RECESS_DEPTH = 0.32
+RAY_RECESS_CENTER_RADIUS = 12.2
+RAY_RECESS_SIDES = 16
 BEVEL_WIDTH = 0.28
 
 
@@ -51,7 +56,7 @@ def make_material(name, color, roughness, metallic=0.0):
 
 
 def build_sun_mesh():
-    """Build a low-poly 12-ray sun puck with a raised centre.
+    """Build the outer low-poly sun puck; recesses are cut afterwards.
 
     The outline follows a smooth cosine wave: 12 rounded lobes with no sharp
     ray tips. Six samples per lobe keep the silhouette rounded while still
@@ -65,8 +70,6 @@ def build_sun_mesh():
     count = RAYS * PROFILE_SAMPLES_PER_RAY
     outer_bottom = []
     outer_top = []
-    hub_bottom = []
-    hub_top = []
 
     for i in range(count):
         angle = math.tau * i / count
@@ -77,31 +80,67 @@ def build_sun_mesh():
         outer_bottom.append(bm.verts.new((x, y, 0.0)))
         outer_top.append(bm.verts.new((x, y, BODY_HEIGHT)))
 
-        hx = HUB_RADIUS * math.cos(angle)
-        hy = HUB_RADIUS * math.sin(angle)
-        hub_bottom.append(bm.verts.new((hx, hy, BODY_HEIGHT)))
-        hub_top.append(bm.verts.new((hx, hy, BODY_HEIGHT + HUB_HEIGHT)))
-
-    # Bottom face (winding is fixed by recalc_face_normals below).
+    # Bottom and top faces (winding is fixed by recalc_face_normals below).
     bm.faces.new(tuple(reversed(outer_bottom)))
+    bm.faces.new(tuple(outer_top))
 
     for i in range(count):
         j = (i + 1) % count
-        # Outer wall.
         bm.faces.new((outer_bottom[i], outer_bottom[j], outer_top[j], outer_top[i]))
-        # Flat ring around the raised centre.
-        bm.faces.new((outer_top[i], outer_top[j], hub_bottom[j], hub_bottom[i]))
-        # Vertical step of the centre hub.
-        bm.faces.new((hub_bottom[i], hub_bottom[j], hub_top[j], hub_top[i]))
-
-    # Raised central cap.
-    bm.faces.new(tuple(hub_top))
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
     bm.free()
     mesh.update()
     return mesh
+
+
+def add_recess_cutters():
+    """Create one joined cutter object for the centre and 12 ray dimples."""
+    cutters = []
+
+    def add_cylinder(name, radius, bottom, top, vertices, x=0.0, y=0.0):
+        depth = top - bottom
+        bpy.ops.mesh.primitive_cylinder_add(
+            vertices=vertices,
+            radius=radius,
+            depth=depth,
+            location=(x, y, (top + bottom) / 2.0),
+        )
+        obj = bpy.context.active_object
+        obj.name = name
+        cutters.append(obj)
+
+    # Central circular depression.
+    add_cylinder(
+        "CenterRecessCutter",
+        CENTER_RECESS_RADIUS,
+        BODY_HEIGHT - CENTER_RECESS_DEPTH,
+        BODY_HEIGHT + 0.6,
+        48,
+    )
+
+    # One small round dimple on each rounded ray.
+    for i in range(RAYS):
+        angle = math.tau * i / RAYS
+        add_cylinder(
+            f"RayRecessCutter_{i + 1:02d}",
+            RAY_RECESS_RADIUS,
+            BODY_HEIGHT - RAY_RECESS_DEPTH,
+            BODY_HEIGHT + 0.4,
+            RAY_RECESS_SIDES,
+            RAY_RECESS_CENTER_RADIUS * math.cos(angle),
+            RAY_RECESS_CENTER_RADIUS * math.sin(angle),
+        )
+
+    bpy.ops.object.select_all(action="DESELECT")
+    for cutter in cutters:
+        cutter.select_set(True)
+    bpy.context.view_layer.objects.active = cutters[0]
+    bpy.ops.object.join()
+    joined = bpy.context.active_object
+    joined.name = "RecessCutters"
+    return joined
 
 
 def look_at(obj, target):
@@ -125,24 +164,23 @@ def main():
     mesh = build_sun_mesh()
     figure = bpy.data.objects.new("SunFigure", mesh)
     model_collection.objects.link(figure)
-    figure["description"] = "Low-poly 12-ray sun game figure with rounded rays"
+    figure["description"] = "Low-poly 12-ray sun game figure with rounded rays and recessed details"
     figure["diameter_mm"] = R_OUTER * 2
     figure["body_height_mm"] = BODY_HEIGHT
-    figure["total_height_mm"] = BODY_HEIGHT + HUB_HEIGHT
+    figure["total_height_mm"] = BODY_HEIGHT
+    figure["center_recess_radius_mm"] = CENTER_RECESS_RADIUS
+    figure["center_recess_depth_mm"] = CENTER_RECESS_DEPTH
+    figure["ray_recess_diameter_mm"] = RAY_RECESS_RADIUS * 2
+    figure["ray_recess_depth_mm"] = RAY_RECESS_DEPTH
     figure["rays"] = RAYS
 
     gold = make_material("SunGold", (0.96, 0.58, 0.07), roughness=0.38, metallic=0.20)
-    hub_mat = make_material("SunCenter", (0.72, 0.27, 0.025), roughness=0.48, metallic=0.12)
+    center_mat = make_material("SunCenter", (0.72, 0.27, 0.025), roughness=0.48, metallic=0.12)
     figure.data.materials.append(gold)
-    figure.data.materials.append(hub_mat)
+    figure.data.materials.append(center_mat)
 
-    # Give the raised centre a darker amber tone so the sun disc reads clearly
-    # from above. Do this before applying the bevel so the cap face keeps its
-    # material assignment.
-    for poly in figure.data.polygons:
-        if poly.normal.z > 0.9 and poly.center.z > BODY_HEIGHT + 0.01:
-            poly.material_index = 1
-
+    # Chamfer the outer low-poly edges first; the recesses are cut afterwards
+    # so their rims stay crisp and readable.
     bpy.context.view_layer.objects.active = figure
     figure.select_set(True)
     bevel = figure.modifiers.new("Low-poly chamfer", "BEVEL")
@@ -151,6 +189,40 @@ def main():
     bevel.limit_method = "ANGLE"
     bevel.angle_limit = math.radians(25.0)
     bpy.ops.object.modifier_apply(modifier=bevel.name)
+
+    # Cut the central depression and one round dimple per ray.
+    cutter = add_recess_cutters()
+    bpy.ops.object.select_all(action="DESELECT")
+    figure.select_set(True)
+    bpy.context.view_layer.objects.active = figure
+    boolean = figure.modifiers.new("Recesses", "BOOLEAN")
+    boolean.operation = "DIFFERENCE"
+    boolean.solver = "EXACT"
+    boolean.object = cutter
+    bpy.ops.object.modifier_apply(modifier=boolean.name)
+    cutter_mesh = cutter.data
+    bpy.data.objects.remove(cutter, do_unlink=True)
+    if cutter_mesh.users == 0:
+        bpy.data.meshes.remove(cutter_mesh)
+
+    # Tint the floors of the recesses so they read clearly from above.
+    center_floor_z = BODY_HEIGHT - CENTER_RECESS_DEPTH
+    ray_floor_z = BODY_HEIGHT - RAY_RECESS_DEPTH
+    for poly in figure.data.polygons:
+        c = poly.center
+        if poly.normal.z <= 0.8:
+            continue
+        radius = math.hypot(c.x, c.y)
+        if (
+            abs(c.z - center_floor_z) < 0.02
+            and radius < CENTER_RECESS_RADIUS - 0.01
+        ):
+            poly.material_index = 1
+        elif (
+            abs(c.z - ray_floor_z) < 0.02
+            and 10.0 < radius < 13.5
+        ):
+            poly.material_index = 1
 
     # Keep the low-poly look: faceted flat shading.
     for poly in figure.data.polygons:
