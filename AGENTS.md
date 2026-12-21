@@ -37,8 +37,12 @@ operators), so no internet access or `pip install` is required.
 | `rules.jpeg` | Two-panel frame/background template for the rules booklet (1152 × 864 JPEG). |
 | `generate_rules.py` | Generates the rules booklet PDFs from `rules.md` over `rules.jpeg`: `build/rules_page_1_6.pdf`, `build/rules_page_5_2.pdf`, `build/rules_page_3_4.pdf`. |
 | `build/rules_page_1_6.pdf`, `build/rules_page_5_2.pdf`, `build/rules_page_3_4.pdf` | Rules booklet sheets: each A4 landscape sheet holds two rules pages (left \| right); 6 pages total, page numbers printed in the bottom corner. |
+| `models/generate_sun_figure.py` | Blender Python generator for the low-poly sun game figure (also sets up studio cameras/lights and exports previews). |
+| `models/sun_figure.blend` | Editable Blender scene: low-poly 12-ray sun figure, studio floor, lights, three-quarter and top cameras. |
+| `models/sun_figure.stl` | Printable STL of the figure only (mm, watertight, 1340 triangles). |
+| `models/sun_figure_preview.png`, `models/sun_figure_top.png` | Rendered three-quarter and top views of the figure. |
 | `build/` | Output folder for all generated files (`*.txt` word sets, `*.pdf`). Created automatically by the scripts. Holds the internal `build/.image_cache/` (decoded CMYK images). |
-| `.gitignore` | Ignores `*.pyc` and `/build`. |
+| `.gitignore` | Ignores `*.pyc`, `/build`, and `*.blend1`. |
 
 ## Quick Workflow
 
@@ -54,6 +58,9 @@ python generate_backs_pdf.py
 
 # 4. Rebuild the rules booklet after editing rules.md
 python generate_rules.py
+
+# 5. Rebuild the 3D sun figure (optional; requires Blender 5.3)
+& "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup --python models/generate_sun_figure.py
 ```
 
 Order matters: `generate_pdf.py` reads the already generated `build/*.txt`
@@ -259,6 +266,43 @@ Layout details:
 - tables fill the panel width, columns are sized by content (long cells wrap),
   with rules under the header and at the bottom.
 
+## 3D Figure — models/
+
+The game figure is a low-poly sun puck generated in Blender 5.3. It is a short
+12-lobed cylinder (top view reads as a sun) with rounded rays and a shallow
+raised, darker centre disc:
+
+- overall diameter across the rounded ray tips: 30 mm (29.63 mm after the
+  0.28 mm edge chamfer);
+- valley diameter: 21.6 mm;
+- body height: 6.6 mm (about three 2.2 mm coin thicknesses);
+- raised centre: 14.4 mm diameter, +0.55 mm (total height 7.15 mm);
+- ray silhouette is a smooth cosine wave sampled at 6 points per lobe, so the
+  rays are rounded but still faceted and low-poly;
+- flat-shaded facets, one-segment bevel, no subdivision;
+- mesh: 672 vertices / 650 faces, watertight (0 non-manifold edges), 1340
+  exported STL triangles, ~3.55 cm³.
+
+Files:
+
+| File | Purpose |
+| --- | --- |
+| `models/generate_sun_figure.py` | Rebuilds the scene, exports STL and renders both previews. |
+| `models/sun_figure.blend` | Editable scene with the figure, studio floor/lights, `Camera_3Q` and `Camera_Top`. |
+| `models/sun_figure.stl` | Figure-only printable mesh, units in mm. |
+| `models/sun_figure_preview.png` | Three-quarter render (900 × 900). |
+| `models/sun_figure_top.png` | Orthographic top render (900 × 900). |
+
+Rebuild:
+
+```powershell
+blender -b --factory-startup --python models/generate_sun_figure.py
+```
+
+The script saves the `.blend` before rendering, so the scene survives an
+interrupted preview render. Materials are display-only (`SunGold` body and
+`SunCenter` hub); they do not affect the STL geometry.
+
 ## How PDF Generation Works
 
 None of the PDF scripts uses third-party libraries:
@@ -366,5 +410,7 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
 - All generated PDFs (`green/yellow/red.pdf`, `backs.pdf`, `rules_page_*.pdf`,
   `title.pdf`, `route.pdf`) are strictly CMYK: DeviceCMYK images and `k` / `K`
   color operators only.
+- `models/` contains the low-poly sun game figure: editable `.blend`, printable
+  `.stl`, generator script, and three-quarter/top renders.
 - Git repository initialized; recent commits: `Generate backs`,
   `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.
