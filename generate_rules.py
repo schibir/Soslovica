@@ -1,9 +1,10 @@
-"""Генерация буклета с правилами (rules.pdf).
+"""Генерация буклета с правилами.
 
 Лист A4 горизонтальный, складывается пополам: каждая половина — отдельная
 страница буклета. На каждый лист накладывается фон rules.jpeg (две рамки),
-текст правил из rules.md раскладывается по половинам и переносится на
-следующий лист, когда заканчивается место.
+текст правил из rules.md раскладывается по страницам, после чего страницы
+попарно собираются в отдельные PDF согласно SHEETS; в нижнем углу каждой
+страницы печатается её номер.
 """
 
 import os
@@ -16,7 +17,21 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.join(BASE_DIR, "build")
 RULES_FILE = os.path.join(BASE_DIR, "rules.md")
 IMAGE_FILE = os.path.join(BASE_DIR, "rules.jpeg")
-OUTPUT_FILE = "rules.pdf"  # сохраняется в build/
+
+# Листы буклета: (левая половина, правая половина, имя PDF). Номера страниц
+# начинаются с 1, порядок в паре сохраняется как указан.
+SHEETS = [
+    (1, 6, "rules_page_1_6.pdf"),
+    (5, 2, "rules_page_5_2.pdf"),
+    (3, 4, "rules_page_3_4.pdf"),
+]
+
+# Номер страницы в нижнем углу половины: "outer" — внешний угол (слева внизу
+# у левой половины, справа внизу у правой), "left"/"right" — фиксированный.
+PAGE_NUMBER_CORNER = "outer"
+PAGE_NUMBER_SIZE = 9.0
+PAGE_NUMBER_Y = 64.0         # базовая линия номера от нижнего края листа, pt
+PAGE_NUMBER_RESERVE = 14.0   # место под номер, отнимается у текстовой области
 
 # --- Размеры листа и половин ---
 PAGE_WIDTH = 841.89   # A4 горизонтальный, pt
@@ -42,7 +57,7 @@ H3_SIZE = 11.5
 BODY_SIZE = 10.0
 QUOTE_SIZE = 9.5
 TABLE_SIZE = 8.8
-LINE_RATIO = 1.42
+LINE_RATIO = 1.38
 
 BODY_LEADING = BODY_SIZE * LINE_RATIO
 TABLE_CELL_PADDING = 4.0
@@ -548,10 +563,15 @@ def draw_panel(cmds, panel, panel_left, font):
             draw_table(cmds, op, x0, op_top, font, x1)
 
 
-def collect_gids(panels):
+def collect_gids(panels, sheets):
     gids = set()
-    for panel in panels:
-        for op, _ in panel:
+    for number in sorted({n for left, right, _ in sheets for n in (left, right)}):
+        for ch in str(number):
+            gids.add(FONT.glyph_id(ch))
+        idx = number - 1
+        if idx >= len(panels):
+            continue
+        for op, _ in panels[idx]:
             if isinstance(op, LineOp):
                 texts = [w for w, _ in op.words]
                 if op.marker:
@@ -564,6 +584,23 @@ def collect_gids(panels):
                     for ch in text:
                         gids.add(FONT.glyph_id(ch))
     return gids
+
+
+def draw_page_number(cmds, number, panel_left, side, font):
+    text = str(number)
+    size = PAGE_NUMBER_SIZE
+    width = measure_text(text, font, size)
+    x0 = panel_left + PAGE_WIDTH * SIDE_MARGIN_RATIO / 2.0
+    x1 = panel_left + PANEL_WIDTH - PAGE_WIDTH * SIDE_MARGIN_RATIO / 2.0
+    if PAGE_NUMBER_CORNER == "left":
+        x = x0
+    elif PAGE_NUMBER_CORNER == "right":
+        x = x1 - width
+    elif PAGE_NUMBER_CORNER == "outer":
+        x = x0 if side == 0 else x1 - width
+    else:
+        raise ValueError(f"Unknown PAGE_NUMBER_CORNER: {PAGE_NUMBER_CORNER!r}")
+    cmds.extend(text_cmds(font, x, PAGE_NUMBER_Y, size, text, False, BODY_TEXT_COLOR))
 
 
 FONT = None
@@ -583,17 +620,27 @@ def image_placement(img_width, img_height):
     return (PAGE_WIDTH - dw) / 2.0, (PAGE_HEIGHT - dh) / 2.0, dw, dh
 
 
-def build_pdf(font, blocks, output_path):
+def layout(font, blocks):
+    """Раскладывает правила по страницам (половинам листа)."""
     global VERTICAL_CENTER, FONT
     FONT = font
     VERTICAL_CENTER = (font.ascent + font.descent) / 2.0 / font.units_per_em
 
     area_width = PANEL_WIDTH - PAGE_WIDTH * SIDE_MARGIN_RATIO
-    area_height = PAGE_HEIGHT * (1.0 - TOP_MARGIN_RATIO - BOTTOM_MARGIN_RATIO)
+    area_height = (
+        PAGE_HEIGHT * (1.0 - TOP_MARGIN_RATIO - BOTTOM_MARGIN_RATIO)
+        - PAGE_NUMBER_RESERVE
+    )
 
     ops = build_ops(blocks, font, area_width, area_height)
-    panels = paginate(ops, area_height)
-    used_gids = collect_gids(panels)
+    return paginate(ops, area_height)
+
+
+def build_document(font, panels, sheets, output_path):
+    """Собирает PDF из листов sheets: (левая страница, правая страница)."""
+    global FONT
+    FONT = font
+    used_gids = collect_gids(panels, sheets)
 
     with open(IMAGE_FILE, "rb") as f:
         jpeg_data = f.read()
@@ -668,8 +715,7 @@ def build_pdf(font, blocks, output_path):
     img_x, img_y, img_w, img_h = image_placement(img_width, img_height)
 
     page_ids = []
-    page_count = (len(panels) + 1) // 2
-    for page_index in range(page_count):
+    for left_no, right_no, _ in sheets:
         commands = []
         commands.append("q")
         commands.append(f"0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f} re W n")
@@ -681,11 +727,11 @@ def build_pdf(font, blocks, output_path):
         )
         commands.append("Q")
 
-        for side in range(2):
-            panel_index = page_index * 2 + side
-            if panel_index >= len(panels):
-                continue
-            draw_panel(commands, panels[panel_index], side * PANEL_WIDTH, font)
+        for side, page_no in enumerate((left_no, right_no)):
+            panel_left = side * PANEL_WIDTH
+            if page_no - 1 < len(panels):
+                draw_panel(commands, panels[page_no - 1], panel_left, font)
+            draw_page_number(commands, page_no, panel_left, side, font)
 
         content = "\n".join(commands).encode("ascii")
         compressed = zlib.compress(content, 9)
@@ -734,7 +780,7 @@ def build_pdf(font, blocks, output_path):
     with open(output_path, "wb") as f:
         f.write(out)
 
-    return page_count, len(panels)
+    return len(sheets)
 
 
 def main():
@@ -742,9 +788,18 @@ def main():
     font = TrueTypeFont(FONT_PATH)
     with open(RULES_FILE, "r", encoding="utf-8") as f:
         blocks = parse_blocks(f.read())
-    output_path = os.path.join(BUILD_DIR, OUTPUT_FILE)
-    page_count, panel_count = build_pdf(font, blocks, output_path)
-    print(f"build/{OUTPUT_FILE}: {page_count} sheets, {panel_count} pages of rules")
+    panels = layout(font, blocks)
+    pages_needed = max(max(left, right) for left, right, _ in SHEETS)
+    if len(panels) > pages_needed:
+        raise ValueError(
+            f"Правила не помещаются в {pages_needed} страниц: получилось "
+            f"{len(panels)}. Обновите SHEETS или настройки кегля/полей."
+        )
+    for left_no, right_no, filename in SHEETS:
+        output_path = os.path.join(BUILD_DIR, filename)
+        build_document(font, panels, [(left_no, right_no, filename)], output_path)
+        print(f"build/{filename}: страницы {left_no} | {right_no}")
+    print(f"Страниц правил: {len(panels)}")
 
 
 if __name__ == "__main__":

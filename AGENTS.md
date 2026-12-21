@@ -33,8 +33,8 @@ internet access or `pip install` is required.
 | `build/route.pdf` | Game-board sheet: 1 A4 portrait page, `route.jpeg` edge to edge. |
 | `rules.md` | Game rules in Markdown (UTF-8) — source text for the rules booklet. |
 | `rules.jpeg` | Two-panel frame/background template for the rules booklet (1152 × 864 JPEG). |
-| `generate_rules.py` | Generates `build/rules.pdf` — A4 landscape rules booklet: lays out `rules.md` into the two halves of `rules.jpeg`. |
-| `build/rules.pdf` | Rules booklet: 3 A4 landscape sheets, each folds in half into two A5 pages (6 pages total). |
+| `generate_rules.py` | Generates the rules booklet PDFs from `rules.md` over `rules.jpeg`: `build/rules_page_1_6.pdf`, `build/rules_page_5_2.pdf`, `build/rules_page_3_4.pdf`. |
+| `build/rules_page_1_6.pdf`, `build/rules_page_5_2.pdf`, `build/rules_page_3_4.pdf` | Rules booklet sheets: each A4 landscape sheet holds two rules pages (left \| right); 6 pages total, page numbers printed in the bottom corner. |
 | `build/` | Output folder for all generated files (`*.txt` word sets, `*.pdf`). Created automatically by the scripts. |
 | `.gitignore` | Ignores `*.pyc`. |
 
@@ -194,11 +194,31 @@ bleeds into the white cutting gap.
 
 ## generate_rules.py — Rules Booklet
 
-Builds `build/rules.pdf` from `rules.md` (Markdown) and `rules.jpeg`.
+Builds three rules booklet PDFs from `rules.md` (Markdown) and `rules.jpeg`:
+`build/rules_page_1_6.pdf` (pages 1 | 6), `build/rules_page_5_2.pdf`
+(pages 5 | 2 — exactly this order), `build/rules_page_3_4.pdf`
+(pages 3 | 4). Sheet pairs live in `SHEETS`:
+
+```python
+SHEETS = [
+    (1, 6, "rules_page_1_6.pdf"),
+    (5, 2, "rules_page_5_2.pdf"),
+    (3, 4, "rules_page_3_4.pdf"),
+]
+```
 
 - A4 landscape: `841.89 × 595.28` pt. Each sheet is folded in half, so each
-  half (420.95 × 595.28 pt) is one rulebook page. Pages flow left half, right
-  half, then the next sheet.
+  half (420.95 × 595.28 pt) is one rulebook page. The rules text is laid out
+  into sequential pages first (`layout()`), then each output PDF places the
+  requested page numbers on the left and right halves in the order given.
+- Page numbers are drawn in the bottom corner of every half: by default
+  `PAGE_NUMBER_CORNER = "outer"` (left half → bottom-left, right half →
+  bottom-right); `"left"` / `"right"` force a fixed corner. Settings:
+  `PAGE_NUMBER_SIZE = 9.0`, `PAGE_NUMBER_Y = 64.0` pt from the page bottom,
+  `PAGE_NUMBER_RESERVE = 14.0` pt taken from the text area height so text never
+  overlaps the number.
+- If the text needs more pages than the highest page number in `SHEETS`, the
+  script raises `ValueError`; missing pages are simply left textless.
 - `rules.jpeg` (two ornate frames side by side) is drawn once per sheet as a
   `DCTDecode` image XObject covering the whole page (`IMAGE_FIT = "stretch"`;
   `"cover"` / `"contain"` are also supported).
@@ -216,10 +236,11 @@ Builds `build/rules.pdf` from `rules.md` (Markdown) and `rules.jpeg`.
   text uses `STROKE_RATIO = 0.015`.
 
 Main settings: `H1_SIZE = 26`, `H2_SIZE = 15`, `H3_SIZE = 11.5`,
-`BODY_SIZE = 10`, `TABLE_SIZE = 8.8`, `LINE_RATIO = 1.42`,
-`TEXT_COLOR = (0.35, 0.05, 0.02)` (dark brown — headings, list markers,
-table rules) and `BODY_TEXT_COLOR = (0.52, 0.20, 0.10)` (slightly lighter —
-main rules text, list items, tables).
+`BODY_SIZE = 10`, `TABLE_SIZE = 8.8`, `LINE_RATIO = 1.38` (tightened from 1.42
+so the rules still fit in 6 pages with the page-number reserve),
+`TEXT_COLOR = (0.8, 0.45, 0.25)` (headings, list markers, table rules) and
+`BODY_TEXT_COLOR = (0.35, 0.05, 0.02)` (main rules text, list items, tables,
+page numbers).
 
 Layout details:
 
@@ -228,8 +249,7 @@ Layout details:
   rather than left alone at the bottom; for a table the heading stays with the
   header row and the first data row);
 - tables fill the panel width, columns are sized by content (long cells wrap),
-  with rules under the header and at the bottom;
-- the last sheet's right half stays empty if the text ends on the left half.
+  with rules under the header and at the bottom.
 
 ## How PDF Generation Works
 
@@ -261,9 +281,10 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
   via WinRT `Windows.Data.Pdf` (used during development).
 - Visual checks: cards reach the sheet edges, a white gap is visible between
   cards, words stay inside borders, the back image is not distorted or cropped
-  unexpectedly, and Cyrillic renders correctly. For `build/rules.pdf`, check that
-  each half's text stays inside its frame and no heading is stranded at the
-  bottom of a panel.
+  unexpectedly, and Cyrillic renders correctly. For the rules PDFs
+  (`build/rules_page_*.pdf`), check that each half's text stays inside its
+  frame, no heading is stranded at the bottom of a panel, and the page number
+  is visible in the bottom corner without overlapping text.
 
 ## Gotchas and Important Details
 
@@ -309,10 +330,14 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
 - Front PDFs use the Monomachus font with slight stroke emboldening
   (`TEXT_STROKE_RATIO = 0.02`) over `green.jpeg` / `yellow.jpeg` / `red.jpeg`
   frame templates; text is constrained to the 64% safe width inside the frame.
-- `build/rules.pdf` is built from `rules.md`: 3 A4 landscape sheets = 6 folded
-  pages over the two-panel `rules.jpeg` template.
+- Rules booklet PDFs are built from `rules.md`: 6 pages, paired into three A4
+  landscape sheets over the two-panel `rules.jpeg` template:
+  `rules_page_1_6.pdf` (1|6), `rules_page_5_2.pdf` (5|2),
+  `rules_page_3_4.pdf` (3|4); each rules page has its number in the bottom
+  corner.
 - All generated files (`green/yellow/red.txt`, `green/yellow/red.pdf`,
-  `backs.pdf`, `rules.pdf`, `title.pdf`, `route.pdf`) are stored in `build/`.
+  `backs.pdf`, `rules_page_*.pdf`, `title.pdf`, `route.pdf`) are stored in
+  `build/` (ignored by git via `/build` in `.gitignore`).
 - `build/title.pdf` (A4 landscape, `title.jpeg`) and `build/route.pdf` (A4
   portrait, `route.jpeg`) are generated by `generate_pdf.py`.
 - Git repository initialized; recent commits: `Generate backs`,
