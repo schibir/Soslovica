@@ -40,6 +40,14 @@ DOCUMENTS = [
     ("red.txt", "red.jpeg", "red.pdf"),
 ]
 
+# Фоновые листы во всю страницу (без текста): картинка и выходной PDF.
+# Ориентация A4 выбирается по картинке: альбомная для горизонтальной,
+# портретная для вертикальной.
+BACKGROUNDS = [
+    ("title.jpeg", "title.pdf"),
+    ("route.jpeg", "route.pdf"),
+]
+
 
 class TrueTypeFont:
     def __init__(self, path):
@@ -403,6 +411,85 @@ def build_pdf(words, font, image_path, output_path):
         f.write(out)
 
 
+def build_background_pdf(image_path, output_path):
+    """Build a one-page PDF filled edge to edge with the given JPEG."""
+    with open(image_path, "rb") as f:
+        jpeg_data = f.read()
+    img_width, img_height, components = read_jpeg_info(image_path)
+    if components == 1:
+        image_color_space, image_decode = "/DeviceGray", ""
+    elif components == 3:
+        image_color_space, image_decode = "/DeviceRGB", ""
+    elif components == 4:
+        image_color_space, image_decode = "/DeviceCMYK", " /Decode [1 0 1 0 1 0 1 0]"
+    else:
+        raise ValueError(f"Unsupported JPEG component count: {components}")
+
+    if img_width > img_height:
+        page_width, page_height = max(PAGE_WIDTH, PAGE_HEIGHT), min(PAGE_WIDTH, PAGE_HEIGHT)
+    else:
+        page_width, page_height = min(PAGE_WIDTH, PAGE_HEIGHT), max(PAGE_WIDTH, PAGE_HEIGHT)
+
+    commands = [
+        "1 1 1 rg",
+        f"0 0 {page_width:.2f} {page_height:.2f} re f",
+        "q",
+        f"0 0 {page_width:.2f} {page_height:.2f} re W n",
+        f"{page_width:.2f} 0 0 {page_height:.2f} 0 0 cm /BgImage Do",
+        "Q",
+    ]
+    content = "\n".join(commands).encode("ascii")
+    compressed = zlib.compress(content, 9)
+    content_body = (
+        f"<< /Length {len(compressed)} /Filter /FlateDecode >>\nstream\n".encode("ascii")
+        + compressed
+        + b"\nendstream"
+    )
+
+    image_body = (
+        f"<< /Type /XObject /Subtype /Image "
+        f"/Width {img_width} /Height {img_height} "
+        f"/ColorSpace {image_color_space} /BitsPerComponent 8 "
+        f"/Filter /DCTDecode{image_decode} /Length {len(jpeg_data)} >>\nstream\n"
+    ).encode("ascii") + jpeg_data + b"\nendstream"
+
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        (
+            f"<< /Type /Page /Parent 2 0 R "
+            f"/MediaBox [0 0 {page_width:.2f} {page_height:.2f}] "
+            f"/Resources << /XObject << /BgImage 5 0 R >> >> "
+            f"/Contents 4 0 R >>"
+        ).encode("ascii"),
+        content_body,
+        image_body,
+    ]
+
+    out = bytearray()
+    out += b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"
+    offsets = [0]
+    for i, body in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode("ascii")
+        out += body
+        out += b"\nendobj\n"
+
+    xref_pos = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n".encode("ascii")
+    out += b"0000000000 65535 f \n"
+    for off in offsets[1:]:
+        out += f"{off:010d} 00000 n \n".encode("ascii")
+
+    out += (
+        f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\n"
+        f"startxref\n{xref_pos}\n%%EOF\n"
+    ).encode("ascii")
+
+    with open(output_path, "wb") as f:
+        f.write(out)
+
+
 def main():
     os.makedirs(BUILD_DIR, exist_ok=True)
     font = TrueTypeFont(FONT_PATH)
@@ -415,6 +502,12 @@ def main():
             os.path.join(BUILD_DIR, pdf_file),
         )
         print(f"build/{pdf_file}: {len(words)} cards, {PAGES_PER_DOC} pages")
+    for image_file, pdf_file in BACKGROUNDS:
+        build_background_pdf(
+            os.path.join(BASE_DIR, image_file),
+            os.path.join(BUILD_DIR, pdf_file),
+        )
+        print(f"build/{pdf_file}: 1 page, background {image_file}")
 
 
 if __name__ == "__main__":
