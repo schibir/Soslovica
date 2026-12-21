@@ -1,4 +1,9 @@
+import os
 import random
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BUILD_DIR = os.path.join(BASE_DIR, "build")
+SOURCE_FILE = os.path.join(BASE_DIR, "rus_nouns_freq_56k.txt")
 
 green_begin = 0
 green_end = 500
@@ -24,12 +29,13 @@ def sample(words, begin, end, filename):
     pool = words[begin:min(end, len(words))]
     pool = [word for word in pool if len(word) <= max_word_length]
     chosen = random.sample(pool, min(125, len(pool)))
-    with open(filename, "w", encoding="utf-8") as f:
+    with open(os.path.join(BUILD_DIR, filename), "w", encoding="utf-8") as f:
         f.write("\n".join(chosen) + "\n")
 
 
 def main():
-    words = read_words("rus_nouns_freq_56k.txt")
+    os.makedirs(BUILD_DIR, exist_ok=True)
+    words = read_words(SOURCE_FILE)
     sample(words, green_begin, green_end, "green.txt")
     sample(words, yellow_begin, yellow_end, "yellow.txt")
     sample(words, red_begin, red_end, "red.txt")

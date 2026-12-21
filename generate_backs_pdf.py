@@ -15,7 +15,7 @@ CARD_GAP = GAP_PX * PX_TO_PT
 
 # --- Рубашка ---
 IMAGE_FILE = "Soslovica_back.jpeg"
-OUTPUT_FILE = "backs.pdf"
+OUTPUT_FILE = "backs.pdf"  # сохраняется в build/
 
 # Как вписывать изображение в карту:
 # "stretch" — заполнить карту целиком (возможны небольшие искажения пропорций);
@@ -25,6 +25,7 @@ IMAGE_FIT = "stretch"
 CARD_BG_COLOR = (1.0, 1.0, 1.0)  # фон карты для режима "contain"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BUILD_DIR = os.path.join(BASE_DIR, "build")
 
 
 def read_jpeg_info(path):
@@ -196,8 +197,10 @@ def build_pdf(output_path):
 
 
 def main():
-    build_pdf(OUTPUT_FILE)
-    print(f"{OUTPUT_FILE}: 1 page, {COLS * ROWS} card backs from {IMAGE_FILE}")
+    os.makedirs(BUILD_DIR, exist_ok=True)
+    output_path = os.path.join(BUILD_DIR, OUTPUT_FILE)
+    build_pdf(output_path)
+    print(f"build/{OUTPUT_FILE}: 1 page, {COLS * ROWS} card backs from {IMAGE_FILE}")
 
 
 if __name__ == "__main__":

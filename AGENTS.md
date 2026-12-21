@@ -15,22 +15,23 @@ internet access or `pip install` is required.
 | File | Purpose |
 | --- | --- |
 | `rus_nouns_freq_56k.txt` | Source dictionary: 56,403 Russian nouns, one word per line, sorted by frequency, UTF-8. Do not modify. |
-| `generate_dict.py` | Randomly samples words from the dictionary and writes `green.txt`, `yellow.txt`, `red.txt`. |
-| `generate_pdf.py` | Generates `green.pdf`, `yellow.pdf`, `red.pdf` — 125 card fronts per document using colored frame templates. |
+| `generate_dict.py` | Randomly samples words from the dictionary and writes `build/green.txt`, `build/yellow.txt`, `build/red.txt`. |
+| `generate_pdf.py` | Generates `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` — 125 card fronts per document using colored frame templates. |
 | `green.jpeg`, `yellow.jpeg`, `red.jpeg` | Card-front frame/background templates (parchment with ornate borders) for the three card sets. |
-| `generate_backs_pdf.py` | Generates `backs.pdf` — one sheet with 25 identical card backs from `Soslovica_back.jpeg`. |
+| `generate_backs_pdf.py` | Generates `build/backs.pdf` — one sheet with 25 identical card backs from `Soslovica_back.jpeg`. |
 | `Soslovica_back.jpeg` | Source image for the card back design (864 × 1152, baseline JPEG). |
 | `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf` | Active card-front word font — Monomachus (old-style display font with Cyrillic, all-caps look). |
 | `fonts/monomachus-1.0-prerelease.ttf/OFL.txt` | SIL Open Font License for Monomachus. |
 | `fonts/BriarCrown-Regular.ttf` | Previous card-front font, kept as an unused alternative. |
 | `fonts/BriarCrown-LICENSE.txt` | License for the Briar Crown font (free for commercial use, PDF embedding allowed). |
-| `green.txt`, `yellow.txt`, `red.txt` | Current word sets, 125 lines each, UTF-8. |
-| `green.pdf`, `yellow.pdf`, `red.pdf` | Card fronts: 5 pages × 25 cards = 125 cards per document. |
-| `backs.pdf` | Card backs: 1 page × 25 cards. |
+| `build/green.txt`, `build/yellow.txt`, `build/red.txt` | Current word sets, 125 lines each, UTF-8. |
+| `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` | Card fronts: 5 pages × 25 cards = 125 cards per document. |
+| `build/backs.pdf` | Card backs: 1 page × 25 cards. |
 | `rules.md` | Game rules in Markdown (UTF-8) — source text for the rules booklet. |
 | `rules.jpeg` | Two-panel frame/background template for the rules booklet (1152 × 864 JPEG). |
-| `generate_rules.py` | Generates `rules.pdf` — A4 landscape rules booklet: lays out `rules.md` into the two halves of `rules.jpeg`. |
-| `rules.pdf` | Rules booklet: 3 A4 landscape sheets, each folds in half into two A5 pages (6 pages total). |
+| `generate_rules.py` | Generates `build/rules.pdf` — A4 landscape rules booklet: lays out `rules.md` into the two halves of `rules.jpeg`. |
+| `build/rules.pdf` | Rules booklet: 3 A4 landscape sheets, each folds in half into two A5 pages (6 pages total). |
+| `build/` | Output folder for all generated files (`*.txt` word sets, `*.pdf`). Created automatically by the scripts. |
 | `.gitignore` | Ignores `*.pyc`. |
 
 ## Quick Workflow
@@ -49,9 +50,12 @@ python generate_backs_pdf.py
 python generate_rules.py
 ```
 
-Order matters: `generate_pdf.py` reads the already generated `*.txt` files.
-Running it alone leaves the PDFs with the old words. `generate_rules.py` reads
-`rules.md` and `rules.jpeg`; rebuild it whenever `rules.md` changes.
+Order matters: `generate_pdf.py` reads the already generated `build/*.txt`
+files. Running it alone leaves the PDFs with the old words.
+`generate_rules.py` reads `rules.md` and `rules.jpeg`; rebuild it whenever
+`rules.md` changes. All generated files go to `build/` (created automatically);
+source files (`*.jpeg`, `rules.md`, `rus_nouns_freq_56k.txt`, fonts) stay in
+the project root.
 
 ## generate_dict.py
 
@@ -74,7 +78,8 @@ Logic:
   the bounds are indices in the source file, not counts of matching words;
 - words longer than `max_word_length` (currently 10 characters) are filtered out;
 - 125 words are randomly chosen from the remainder (`random.sample`);
-- the result is written one word per line in UTF-8.
+- the result is written one word per line in UTF-8 to `build/<name>.txt`
+  (the `build/` folder is created if missing).
 
 Note: the ranges meet at their boundaries (`end` is exclusive), so words are
 not duplicated across sets.
@@ -108,6 +113,8 @@ TEXT_PADDING = 2.0                # extra inset inside the safe area, pt
 ```
 
 The document list is defined in `DOCUMENTS` as `(words, template, pdf)`:
+words are read from `build/`, templates from the root, PDFs are written to
+`build/`.
 
 ```python
 DOCUMENTS = [
@@ -139,8 +146,8 @@ DOCUMENTS = [
 
 ## generate_backs_pdf.py — Card Backs
 
-Generates `backs.pdf`: one A4 sheet, 5 × 5 grid, 25 identical card backs made
-from `Soslovica_back.jpeg`. The layout and gap match `generate_pdf.py`.
+Generates `build/backs.pdf`: one A4 sheet, 5 × 5 grid, 25 identical card backs
+made from `Soslovica_back.jpeg`. The layout and gap match `generate_pdf.py`.
 
 Main settings:
 
@@ -164,7 +171,7 @@ bleeds into the white cutting gap.
 
 ## generate_rules.py — Rules Booklet
 
-Builds `rules.pdf` from `rules.md` (Markdown) and `rules.jpeg`.
+Builds `build/rules.pdf` from `rules.md` (Markdown) and `rules.jpeg`.
 
 - A4 landscape: `841.89 × 595.28` pt. Each sheet is folded in half, so each
   half (420.95 × 595.28 pt) is one rulebook page. Pages flow left half, right
@@ -224,24 +231,26 @@ only Python 3 and the JPEG.
 - Quick word count check:
 
 ```powershell
-python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
+python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
 ```
 
 - PDFs can be opened in Adobe Acrobat/Edge. If needed, render the first page
   via WinRT `Windows.Data.Pdf` (used during development).
 - Visual checks: cards reach the sheet edges, a white gap is visible between
   cards, words stay inside borders, the back image is not distorted or cropped
-  unexpectedly, and Cyrillic renders correctly. For `rules.pdf`, check that
+  unexpectedly, and Cyrillic renders correctly. For `build/rules.pdf`, check that
   each half's text stays inside its frame and no heading is stranded at the
   bottom of a panel.
 
 ## Gotchas and Important Details
 
-- **Windows locks open PDFs against overwrite.** If `green.pdf` is open in
+- **Windows locks open PDFs against overwrite.** If `build/green.pdf` is open in
   Acrobat, `generate_pdf.py` fails with `PermissionError`. Close the file and
   rerun the script.
 - **Run `generate_dict.py` before `generate_pdf.py`.** Otherwise the PDFs are
-  built from the old `*.txt` files.
+  built from the old `build/*.txt` files.
+- **All generated files live in `build/`** (`*.txt` word sets and `*.pdf`);
+  source files stay in the root. Each script creates `build/` if it is missing.
 - **Do not modify `rus_nouns_freq_56k.txt`.** It is the source data; word order
   determines the ranges.
 - **Ranges are line-index based**, not word counts. After the length filter,
@@ -272,12 +281,14 @@ python -c "print(len(open('green.txt', encoding='utf-8').read().split()))"
 
 - Dictionaries and PDFs are rebuilt; each set has 125 words up to 10 characters
   long.
-- `backs.pdf` contains 25 identical card backs generated from
+- `build/backs.pdf` contains 25 identical card backs generated from
   `Soslovica_back.jpeg`.
 - Front PDFs use the Monomachus font with slight stroke emboldening
   (`TEXT_STROKE_RATIO = 0.02`) over `green.jpeg` / `yellow.jpeg` / `red.jpeg`
   frame templates; text is constrained to the 64% safe width inside the frame.
-- `rules.pdf` is built from `rules.md`: 3 A4 landscape sheets = 6 folded pages
-  over the two-panel `rules.jpeg` template.
+- `build/rules.pdf` is built from `rules.md`: 3 A4 landscape sheets = 6 folded
+  pages over the two-panel `rules.jpeg` template.
+- All generated files (`green/yellow/red.txt`, `green/yellow/red.pdf`,
+  `backs.pdf`, `rules.pdf`) are stored in `build/`.
 - Git repository initialized; recent commits: `Generate backs`,
   `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.

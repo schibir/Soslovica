@@ -13,9 +13,10 @@ import zlib
 from generate_pdf import TrueTypeFont, read_jpeg_info, rgb_op, FONT_PATH
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BUILD_DIR = os.path.join(BASE_DIR, "build")
 RULES_FILE = os.path.join(BASE_DIR, "rules.md")
 IMAGE_FILE = os.path.join(BASE_DIR, "rules.jpeg")
-OUTPUT_FILE = os.path.join(BASE_DIR, "rules.pdf")
+OUTPUT_FILE = "rules.pdf"  # сохраняется в build/
 
 # --- Размеры листа и половин ---
 PAGE_WIDTH = 841.89   # A4 горизонтальный, pt
@@ -737,11 +738,13 @@ def build_pdf(font, blocks, output_path):
 
 
 def main():
+    os.makedirs(BUILD_DIR, exist_ok=True)
     font = TrueTypeFont(FONT_PATH)
     with open(RULES_FILE, "r", encoding="utf-8") as f:
         blocks = parse_blocks(f.read())
-    page_count, panel_count = build_pdf(font, blocks, OUTPUT_FILE)
-    print(f"rules.pdf: {page_count} sheets, {panel_count} pages of rules")
+    output_path = os.path.join(BUILD_DIR, OUTPUT_FILE)
+    page_count, panel_count = build_pdf(font, blocks, output_path)
+    print(f"build/{OUTPUT_FILE}: {page_count} sheets, {panel_count} pages of rules")
 
 
 if __name__ == "__main__":

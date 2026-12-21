@@ -3,6 +3,7 @@ import struct
 import zlib
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BUILD_DIR = os.path.join(BASE_DIR, "build")
 FONT_PATH = os.path.join(
     BASE_DIR, "fonts", "monomachus-1.0-prerelease.ttf", "Monomachus.ttf"
 )
@@ -403,11 +404,17 @@ def build_pdf(words, font, image_path, output_path):
 
 
 def main():
+    os.makedirs(BUILD_DIR, exist_ok=True)
     font = TrueTypeFont(FONT_PATH)
     for source_file, image_file, pdf_file in DOCUMENTS:
-        words = read_words(source_file, WORDS_PER_DOC)
-        build_pdf(words, font, os.path.join(BASE_DIR, image_file), pdf_file)
-        print(f"{pdf_file}: {len(words)} cards, {PAGES_PER_DOC} pages")
+        words = read_words(os.path.join(BUILD_DIR, source_file), WORDS_PER_DOC)
+        build_pdf(
+            words,
+            font,
+            os.path.join(BASE_DIR, image_file),
+            os.path.join(BUILD_DIR, pdf_file),
+        )
+        print(f"build/{pdf_file}: {len(words)} cards, {PAGES_PER_DOC} pages")
 
 
 if __name__ == "__main__":
