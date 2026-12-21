@@ -29,6 +29,8 @@ def sample(words, begin, end, filename):
     pool = words[begin:min(end, len(words))]
     pool = [word for word in pool if len(word) <= max_word_length]
     chosen = random.sample(pool, min(125, len(pool)))
+    random_index = random.randrange(len(chosen))
+    chosen[random_index] = "сословица"
     with open(os.path.join(BUILD_DIR, filename), "w", encoding="utf-8") as f:
         f.write("\n".join(chosen) + "\n")
 
