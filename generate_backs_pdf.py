@@ -1,6 +1,12 @@
 import os
-import struct
 import zlib
+
+from pdf_cmyk import (
+    cmyk_image_object_body,
+    cmyk_op,
+    load_cmyk_image,
+    rgb_to_cmyk,
+)
 
 # --- Размеры и сетка ---
 PAGE_WIDTH = 595.28   # A4, пункты
@@ -22,55 +28,11 @@ OUTPUT_FILE = "backs.pdf"  # сохраняется в build/
 # "cover"   — заполнить карту с сохранением пропорций, лишнее обрезается;
 # "contain" — вписать целиком с сохранением пропорций, по краям останется фон.
 IMAGE_FIT = "stretch"
-CARD_BG_COLOR = (1.0, 1.0, 1.0)  # фон карты для режима "contain"
+CARD_BG_COLOR = rgb_to_cmyk((1.0, 1.0, 1.0))  # фон карты для режима "contain"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.join(BASE_DIR, "build")
-
-
-def read_jpeg_info(path):
-    """Return (width, height, components) from a JPEG file."""
-    with open(path, "rb") as f:
-        data = f.read()
-
-    i = 2
-    sof_markers = {
-        0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6,
-        0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
-    }
-    while i < len(data) - 1:
-        if data[i] != 0xFF:
-            i += 1
-            continue
-        while i < len(data) and data[i] == 0xFF:
-            i += 1
-        if i >= len(data):
-            break
-        marker = data[i]
-        i += 1
-
-        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
-            continue
-        if i + 2 > len(data):
-            break
-        segment_length = struct.unpack_from(">H", data, i)[0]
-
-        if marker in sof_markers:
-            if i + 8 > len(data):
-                break
-            height, width = struct.unpack_from(">HH", data, i + 3)
-            components = data[i + 7]
-            return width, height, components
-
-        if marker == 0xDA:  # start of scan; no SOF found before it
-            break
-        i += segment_length
-
-    raise ValueError(f"Cannot read JPEG dimensions from {path}")
-
-
-def rgb_op(op, color):
-    return f"{color[0]:.3f} {color[1]:.3f} {color[2]:.3f} {op}"
+CACHE_DIR = os.path.join(BUILD_DIR, ".image_cache")
 
 
 def image_placement(left, bottom, card_width, card_height, img_width, img_height):
@@ -94,28 +56,15 @@ def image_placement(left, bottom, card_width, card_height, img_width, img_height
 
 def build_pdf(output_path):
     image_path = os.path.join(BASE_DIR, IMAGE_FILE)
-    with open(image_path, "rb") as f:
-        jpeg_data = f.read()
-
-    img_width, img_height, components = read_jpeg_info(image_path)
-    if components == 1:
-        color_space = "/DeviceGray"
-        decode = ""
-    elif components == 3:
-        color_space = "/DeviceRGB"
-        decode = ""
-    elif components == 4:
-        color_space = "/DeviceCMYK"
-        decode = " /Decode [1 0 1 0 1 0 1 0]"
-    else:
-        raise ValueError(f"Unsupported JPEG component count: {components}")
+    img_width, img_height, image_data = load_cmyk_image(image_path, CACHE_DIR)
+    image_body = cmyk_image_object_body(img_width, img_height, image_data)
 
     card_width = (PAGE_WIDTH - CARD_GAP * (COLS - 1)) / COLS
     card_height = (PAGE_HEIGHT - CARD_GAP * (ROWS - 1)) / ROWS
 
     commands = []
-    # Белый фон листа (зазоры между картами остаются белыми).
-    commands.append("1 1 1 rg")
+    # Белый фон листа в CMYK (зазоры между картами остаются белыми).
+    commands.append("0 0 0 0 k")
     commands.append(f"0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f} re f")
 
     for row in range(ROWS):
@@ -134,7 +83,7 @@ def build_pdf(output_path):
                 f"{left:.2f} {bottom:.2f} {card_width:.2f} {card_height:.2f} re W n"
             )
             if IMAGE_FIT == "contain":
-                commands.append(rgb_op("rg", CARD_BG_COLOR))
+                commands.append(cmyk_op("k", CARD_BG_COLOR))
                 commands.append(
                     f"{left:.2f} {bottom:.2f} {card_width:.2f} {card_height:.2f} re f"
                 )
@@ -151,13 +100,6 @@ def build_pdf(output_path):
         + compressed
         + b"\nendstream"
     )
-
-    image_body = (
-        f"<< /Type /XObject /Subtype /Image "
-        f"/Width {img_width} /Height {img_height} "
-        f"/ColorSpace {color_space} /BitsPerComponent 8 "
-        f"/Filter /DCTDecode{decode} /Length {len(jpeg_data)} >>\nstream\n"
-    ).encode("ascii") + jpeg_data + b"\nendstream"
 
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",

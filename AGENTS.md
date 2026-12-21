@@ -7,8 +7,9 @@ Russian noun frequency dictionary, split into three sets (`green`, `yellow`,
 `red`), and rendered as printable cut-out cards in PDF.
 
 The project uses pure Python 3.10 with no third-party dependencies. PDFs are
-assembled manually (PDF structure, with the Arial font embedded), so no
-internet access or `pip install` is required.
+assembled manually (PDF structure, with the Arial font embedded), and every PDF
+is generated in the CMYK color space (`/DeviceCMYK` images, `k` / `K` color
+operators), so no internet access or `pip install` is required.
 
 ## Files
 
@@ -17,6 +18,7 @@ internet access or `pip install` is required.
 | `rus_nouns_freq_56k.txt` | Source dictionary: 56,403 Russian nouns, one word per line, sorted by frequency, UTF-8. Do not modify. |
 | `generate_dict.py` | Randomly samples words from the dictionary and writes `build/green.txt`, `build/yellow.txt`, `build/red.txt`. |
 | `generate_pdf.py` | Generates `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` — 125 card fronts per document using colored frame templates — plus full-page background sheets `build/title.pdf` (from `title.jpeg`) and `build/route.pdf` (from `route.jpeg`). |
+| `pdf_cmyk.py` | Pure-Python baseline JPEG decoder and RGB → CMYK conversion; builds `/DeviceCMYK` `FlateDecode` image XObjects (with cache in `build/.image_cache`), CMYK color operators (`k` / `K`) and `rgb_to_cmyk()`. |
 | `green.jpeg`, `yellow.jpeg`, `red.jpeg` | Card-front frame/background templates (parchment with ornate borders) for the three card sets. |
 | `generate_backs_pdf.py` | Generates `build/backs.pdf` — one sheet with 25 identical card backs from `Soslovica_back.jpeg`. |
 | `Soslovica_back.jpeg` | Source image for the card back design (864 × 1152, baseline JPEG). |
@@ -35,8 +37,8 @@ internet access or `pip install` is required.
 | `rules.jpeg` | Two-panel frame/background template for the rules booklet (1152 × 864 JPEG). |
 | `generate_rules.py` | Generates the rules booklet PDFs from `rules.md` over `rules.jpeg`: `build/rules_page_1_6.pdf`, `build/rules_page_5_2.pdf`, `build/rules_page_3_4.pdf`. |
 | `build/rules_page_1_6.pdf`, `build/rules_page_5_2.pdf`, `build/rules_page_3_4.pdf` | Rules booklet sheets: each A4 landscape sheet holds two rules pages (left \| right); 6 pages total, page numbers printed in the bottom corner. |
-| `build/` | Output folder for all generated files (`*.txt` word sets, `*.pdf`). Created automatically by the scripts. |
-| `.gitignore` | Ignores `*.pyc`. |
+| `build/` | Output folder for all generated files (`*.txt` word sets, `*.pdf`). Created automatically by the scripts. Holds the internal `build/.image_cache/` (decoded CMYK images). |
+| `.gitignore` | Ignores `*.pyc` and `/build`. |
 
 ## Quick Workflow
 
@@ -59,7 +61,9 @@ files. Running it alone leaves the PDFs with the old words.
 `generate_rules.py` reads `rules.md` and `rules.jpeg`; rebuild it whenever
 `rules.md` changes. All generated files go to `build/` (created automatically);
 source files (`*.jpeg`, `rules.md`, `rus_nouns_freq_56k.txt`, fonts) stay in
-the project root.
+the project root. On the first run each unique JPEG is decoded and converted
+to CMYK in pure Python (a few seconds per image) and cached in
+`build/.image_cache/`, so later runs are fast.
 
 ## generate_dict.py
 
@@ -109,10 +113,10 @@ GAP_PX = 1
 PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
 
-TEXT_COLOR = (0, 0, 0)            # text color, RGB 0..1
-MAX_FONT_SIZE = 20.0              # maximum font size on a card, pt
+TEXT_COLOR = rgb_to_cmyk((0.45, 0.06, 0.03))  # stored as CMYK
+MAX_FONT_SIZE = 17.0              # maximum font size on a card, pt
 TEXT_STROKE_RATIO = 0.02          # extra stroke weight as fraction of font size
-TEXT_AREA_WIDTH_RATIO = 0.64      # safe text width as fraction of card width
+TEXT_AREA_WIDTH_RATIO = 0.8       # safe text width as fraction of card width
 TEXT_PADDING = 2.0                # extra inset inside the safe area, pt
 ```
 
@@ -131,12 +135,13 @@ DOCUMENTS = [
 ### Card Text
 
 - Each word is centered on its card.
-- The font size is chosen automatically: at most `MAX_FONT_SIZE` (20 pt) and no
-  wider than `TEXT_AREA_WIDTH_RATIO` of the card width (64%) minus
+- The font size is chosen automatically: at most `MAX_FONT_SIZE` (17 pt) and no
+  wider than `TEXT_AREA_WIDTH_RATIO` of the card width (80%) minus
   `TEXT_PADDING`. The safe width was chosen so long words stay inside the thick
   ornamental frame.
-- The JPEG template is embedded once per document as a `DCTDecode` image XObject
-  and reused for all 25 cards on each of the 5 pages.
+- The JPEG template is decoded and converted to CMYK, then embedded once per
+  document as a `/DeviceCMYK` `FlateDecode` image XObject and reused for all 25
+  cards on each of the 5 pages.
 - Uses `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf`, an old-style Cyrillic
   display font (SIL OFL) chosen by the project owner. The font is embedded in
   the PDF (Type0 / CIDFontType2 / Identity-H), so Cyrillic renders and prints
@@ -160,8 +165,8 @@ BACKGROUNDS = [
 ]
 ```
 
-- `build_background_pdf(image_path, output_path)` embeds the JPEG once as a
-  `DCTDecode` image XObject and stretches it over the whole page.
+- `build_background_pdf(image_path, output_path)` embeds the image once as a
+  `/DeviceCMYK` `FlateDecode` XObject and stretches it over the whole page.
 - Page orientation follows the image: landscape images (`title.jpeg`) get A4
   landscape (841.89 × 595.28 pt), portrait images (`route.jpeg`) get A4
   portrait (595.28 × 841.89 pt).
@@ -185,12 +190,13 @@ CARD_GAP     = GAP_PX * PX_TO_PT
 # "cover"   — fill the card, preserve aspect, crop the excess;
 # "contain" — fit the whole image, preserve aspect, leave background at edges.
 IMAGE_FIT     = "stretch"
-CARD_BG_COLOR = (1.0, 1.0, 1.0)  # card background for "contain"
+CARD_BG_COLOR = rgb_to_cmyk((1.0, 1.0, 1.0))  # card background for "contain"
 ```
 
-The JPEG is embedded once into the PDF as a DCTDecode image XObject and reused
-for all 25 cards. Each card is clipped to its exact bounds so the image never
-bleeds into the white cutting gap.
+The image is decoded and converted to CMYK, embedded once into the PDF as a
+`/DeviceCMYK` `FlateDecode` image XObject, and reused for all 25 cards. Each
+card is clipped to its exact bounds so the image never bleeds into the white
+cutting gap.
 
 ## generate_rules.py — Rules Booklet
 
@@ -220,15 +226,16 @@ SHEETS = [
 - If the text needs more pages than the highest page number in `SHEETS`, the
   script raises `ValueError`; missing pages are simply left textless.
 - `rules.jpeg` (two ornate frames side by side) is drawn once per sheet as a
-  `DCTDecode` image XObject covering the whole page (`IMAGE_FIT = "stretch"`;
-  `"cover"` / `"contain"` are also supported).
+  `/DeviceCMYK` `FlateDecode` image XObject covering the whole page
+  (`IMAGE_FIT = "stretch"`; `"cover"` / `"contain"` are also supported).
 - Text is placed inside the frame of each half. Margins are fractions of the
   page size: `SIDE_MARGIN_RATIO = 0.13` from each side of a half,
   `TOP_MARGIN_RATIO = 0.10`, `BOTTOM_MARGIN_RATIO = 0.10`.
 - Font: Monomachus (`fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf`),
-  embedded the same way as in `generate_pdf.py`; `TrueTypeFont`,
-  `read_jpeg_info` and `rgb_op` are imported from `generate_pdf.py` (so
-  `generate_rules.py` needs `generate_pdf.py` next to it).
+  embedded the same way as in `generate_pdf.py`; `TrueTypeFont` and
+  `FONT_PATH` are imported from `generate_pdf.py`, and the CMYK image/color
+  helpers are imported from `pdf_cmyk.py` (so `generate_rules.py` needs both
+  files next to it).
 - Markdown support: `#` / `##` / `###` headings, paragraphs, `-` bullet lists,
   numbered lists (`N.` / `N)`), pipe tables, `>` quotes, inline `**bold**`,
   `*italic*` and `` `code` ``. There is no bold font face: bold text is drawn
@@ -238,9 +245,10 @@ SHEETS = [
 Main settings: `H1_SIZE = 26`, `H2_SIZE = 15`, `H3_SIZE = 11.5`,
 `BODY_SIZE = 10`, `TABLE_SIZE = 8.8`, `LINE_RATIO = 1.38` (tightened from 1.42
 so the rules still fit in 6 pages with the page-number reserve),
-`TEXT_COLOR = (0.8, 0.45, 0.25)` (headings, list markers, table rules) and
-`BODY_TEXT_COLOR = (0.35, 0.05, 0.02)` (main rules text, list items, tables,
-page numbers).
+`TEXT_COLOR = rgb_to_cmyk((0.8, 0.45, 0.25))` (headings, list markers, table
+rules) and `BODY_TEXT_COLOR = rgb_to_cmyk((0.35, 0.05, 0.02))` (main rules
+text, list items, tables, page numbers). Both constants hold CMYK tuples;
+RGB values are converted once at import.
 
 Layout details:
 
@@ -253,7 +261,7 @@ Layout details:
 
 ## How PDF Generation Works
 
-Neither PDF script uses third-party libraries:
+None of the PDF scripts uses third-party libraries:
 
 - PDF objects are assembled manually (Catalog, Pages, Page, Contents, fonts,
   images);
@@ -262,12 +270,20 @@ Neither PDF script uses third-party libraries:
 - `generate_pdf.py` additionally parses the TTF tables `cmap` (formats 4 and 12),
   `head`, `hhea`, and `hmtx` to obtain glyph IDs and character widths;
 - text is output in Identity-H encoding as 4-digit hex glyph IDs;
-- `generate_pdf.py` and `generate_backs_pdf.py` read JPEG dimensions from the
-  SOF marker and embed the original JPEG bytes as `DCTDecode` image XObjects.
+- all PDFs are strictly CMYK: text, strokes, lines, and backgrounds use the
+  `k` (fill) / `K` (stroke) operators, and no `rg` / `RG` / `g` / `G` color
+  operators or `/DeviceRGB` / `/DeviceGray` color spaces are emitted;
+- images are decoded from baseline JPEG by `pdf_cmyk.py` (pure-Python Huffman
+  + IDCT decoder), converted RGB → CMYK by extracting black (`K = min(1-R,
+  1-G, 1-B)`, then `C/M/Y` normalized into the remaining `1-K`), and embedded
+  as `/DeviceCMYK` image XObjects with `/FlateDecode` (4 bytes per pixel);
+  results are cached in `build/.image_cache/` keyed by SHA-1 of the source
+  JPEG.
 
 Because PDFs are built manually, no ReportLab, fpdf, etc. is needed at runtime.
 Front generation needs Python 3 and the bundled TTF font; back generation needs
-only Python 3 and the JPEG.
+only Python 3 and the JPEG. First-time image decoding takes a few seconds per
+unique image; the cache makes subsequent runs fast.
 
 ## Verification
 
@@ -317,9 +333,16 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
   `"stretch"` uses the whole image but slightly distorts it (image is 3:4, card
   is about 0.705:1); `"cover"` preserves proportions and crops the edges;
   `"contain"` preserves proportions and leaves background bars.
-- **JPEG requirements:** the back image must be a baseline or progressive JPEG.
-  Its dimensions and component count are read from the SOF marker, so replacing
-  it with another JPEG of any size works without code changes.
+- **JPEG requirements:** source images must be baseline (SOF0/SOF1) JPEGs,
+  RGB or grayscale; progressive JPEG is not supported by the pure-Python
+  decoder in `pdf_cmyk.py`. Images of any size work without code changes.
+  Colors are converted to CMYK with simple black extraction; the source files
+  in the repo stay RGB JPEGs, while the PDFs contain only CMYK data.
+- **CMYK verification:** after regeneration, decompress content streams and
+  check for only `k`/`K` color operators and inspect image XObjects for
+  `/ColorSpace /DeviceCMYK`, `/Filter /FlateDecode`, and no `/DeviceRGB` or
+  `/DCTDecode` anywhere. Rendering with a PDF viewer should look the same as
+  before the conversion.
 
 ## Current State
 
@@ -329,7 +352,7 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
   `Soslovica_back.jpeg`.
 - Front PDFs use the Monomachus font with slight stroke emboldening
   (`TEXT_STROKE_RATIO = 0.02`) over `green.jpeg` / `yellow.jpeg` / `red.jpeg`
-  frame templates; text is constrained to the 64% safe width inside the frame.
+  frame templates; text is constrained to the 80% safe width inside the frame.
 - Rules booklet PDFs are built from `rules.md`: 6 pages, paired into three A4
   landscape sheets over the two-panel `rules.jpeg` template:
   `rules_page_1_6.pdf` (1|6), `rules_page_5_2.pdf` (5|2),
@@ -340,5 +363,8 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
   `build/` (ignored by git via `/build` in `.gitignore`).
 - `build/title.pdf` (A4 landscape, `title.jpeg`) and `build/route.pdf` (A4
   portrait, `route.jpeg`) are generated by `generate_pdf.py`.
+- All generated PDFs (`green/yellow/red.pdf`, `backs.pdf`, `rules_page_*.pdf`,
+  `title.pdf`, `route.pdf`) are strictly CMYK: DeviceCMYK images and `k` / `K`
+  color operators only.
 - Git repository initialized; recent commits: `Generate backs`,
   `Changed colors`, `Max word in 10 etters`, `Add fon color`, `Generate pdf`.

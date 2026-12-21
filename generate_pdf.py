@@ -2,8 +2,16 @@ import os
 import struct
 import zlib
 
+from pdf_cmyk import (
+    cmyk_image_object_body,
+    cmyk_op,
+    load_cmyk_image,
+    rgb_to_cmyk,
+)
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.join(BASE_DIR, "build")
+CACHE_DIR = os.path.join(BUILD_DIR, ".image_cache")
 FONT_PATH = os.path.join(
     BASE_DIR, "fonts", "monomachus-1.0-prerelease.ttf", "Monomachus.ttf"
 )
@@ -21,8 +29,8 @@ GAP_PX = 1
 PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
 
-# Цвет текста в RGB.
-TEXT_COLOR = (0.45, 0.06, 0.03)
+# Цвет текста в CMYK (переведён из RGB (0.45, 0.06, 0.03)).
+TEXT_COLOR = rgb_to_cmyk((0.45, 0.06, 0.03))
 # Максимальный размер шрифта на карте, pt.
 MAX_FONT_SIZE = 17.0
 # Утолщение штрихов шрифта (доля от размера шрифта; 0 — без утолщения).
@@ -168,51 +176,6 @@ def read_words(path, count):
     return words[:count]
 
 
-def rgb_op(op, color):
-    return f"{color[0]:.3f} {color[1]:.3f} {color[2]:.3f} {op}"
-
-
-def read_jpeg_info(path):
-    """Return (width, height, components) from a JPEG file."""
-    with open(path, "rb") as f:
-        data = f.read()
-
-    i = 2
-    sof_markers = {
-        0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6,
-        0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
-    }
-    while i < len(data) - 1:
-        if data[i] != 0xFF:
-            i += 1
-            continue
-        while i < len(data) and data[i] == 0xFF:
-            i += 1
-        if i >= len(data):
-            break
-        marker = data[i]
-        i += 1
-
-        if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
-            continue
-        if i + 2 > len(data):
-            break
-        segment_length = struct.unpack_from(">H", data, i)[0]
-
-        if marker in sof_markers:
-            if i + 8 > len(data):
-                break
-            height, width = struct.unpack_from(">HH", data, i + 3)
-            components = data[i + 7]
-            return width, height, components
-
-        if marker == 0xDA:  # start of scan; no SOF found before it
-            break
-        i += segment_length
-
-    raise ValueError(f"Cannot read JPEG dimensions from {path}")
-
-
 def build_pdf(words, font, image_path, output_path):
     """Build a PDF with 5 pages, each holding a 5x5 grid of cards."""
     used_gids = set()
@@ -224,20 +187,8 @@ def build_pdf(words, font, image_path, output_path):
 
     bbox = [font.x_min, font.y_min, font.x_max, font.y_max]
 
-    with open(image_path, "rb") as f:
-        jpeg_data = f.read()
-    img_width, img_height, components = read_jpeg_info(image_path)
-    if components == 1:
-        image_color_space = "/DeviceGray"
-        image_decode = ""
-    elif components == 3:
-        image_color_space = "/DeviceRGB"
-        image_decode = ""
-    elif components == 4:
-        image_color_space = "/DeviceCMYK"
-        image_decode = " /Decode [1 0 1 0 1 0 1 0]"
-    else:
-        raise ValueError(f"Unsupported JPEG component count: {components}")
+    img_width, img_height, image_data = load_cmyk_image(image_path, CACHE_DIR)
+    image_body = cmyk_image_object_body(img_width, img_height, image_data)
 
     # Object 1: Catalog, 2: Pages, 3: FontFile2, 4: FontDescriptor,
     # 5: CIDFont, 6: Type0 Font, 7: card image.
@@ -290,12 +241,6 @@ def build_pdf(words, font, image_path, output_path):
     ).encode("ascii")
     type0_id = add_object(type0_body)
 
-    image_body = (
-        f"<< /Type /XObject /Subtype /Image "
-        f"/Width {img_width} /Height {img_height} "
-        f"/ColorSpace {image_color_space} /BitsPerComponent 8 "
-        f"/Filter /DCTDecode{image_decode} /Length {len(jpeg_data)} >>\nstream\n"
-    ).encode("ascii") + jpeg_data + b"\nendstream"
     image_id = add_object(image_body)
 
     # Карты заполняют лист от края до края, между ними — белый зазор CARD_GAP.
@@ -311,8 +256,8 @@ def build_pdf(words, font, image_path, output_path):
         page_words = word_gids[start:start + CARDS_PER_PAGE]
 
         commands = []
-        # Белый фон листа (зазоры между картами остаются белыми).
-        commands.append("1 1 1 rg")
+        # Белый фон листа в CMYK (зазоры между картами остаются белыми).
+        commands.append("0 0 0 0 k")
         commands.append(f"0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f} re f")
 
         for idx, gids in enumerate(page_words):
@@ -347,10 +292,10 @@ def build_pdf(words, font, image_path, output_path):
             baseline_y = center_y - vertical_center_factor * font_size
             hex_text = "".join(f"{g:04X}" for g in gids)
 
-            commands.append(rgb_op("rg", TEXT_COLOR))
+            commands.append(cmyk_op("k", TEXT_COLOR))
             if TEXT_STROKE_RATIO > 0:
                 stroke_width = font_size * TEXT_STROKE_RATIO
-                commands.append(rgb_op("RG", TEXT_COLOR))
+                commands.append(cmyk_op("K", TEXT_COLOR))
                 commands.append(f"{stroke_width:.2f} w")
                 text_mode = 2  # fill + stroke
             else:
@@ -412,18 +357,9 @@ def build_pdf(words, font, image_path, output_path):
 
 
 def build_background_pdf(image_path, output_path):
-    """Build a one-page PDF filled edge to edge with the given JPEG."""
-    with open(image_path, "rb") as f:
-        jpeg_data = f.read()
-    img_width, img_height, components = read_jpeg_info(image_path)
-    if components == 1:
-        image_color_space, image_decode = "/DeviceGray", ""
-    elif components == 3:
-        image_color_space, image_decode = "/DeviceRGB", ""
-    elif components == 4:
-        image_color_space, image_decode = "/DeviceCMYK", " /Decode [1 0 1 0 1 0 1 0]"
-    else:
-        raise ValueError(f"Unsupported JPEG component count: {components}")
+    """Build a one-page PDF filled edge to edge with the given image."""
+    img_width, img_height, image_data = load_cmyk_image(image_path, CACHE_DIR)
+    image_body = cmyk_image_object_body(img_width, img_height, image_data)
 
     if img_width > img_height:
         page_width, page_height = max(PAGE_WIDTH, PAGE_HEIGHT), min(PAGE_WIDTH, PAGE_HEIGHT)
@@ -431,7 +367,7 @@ def build_background_pdf(image_path, output_path):
         page_width, page_height = min(PAGE_WIDTH, PAGE_HEIGHT), max(PAGE_WIDTH, PAGE_HEIGHT)
 
     commands = [
-        "1 1 1 rg",
+        "0 0 0 0 k",
         f"0 0 {page_width:.2f} {page_height:.2f} re f",
         "q",
         f"0 0 {page_width:.2f} {page_height:.2f} re W n",
@@ -445,13 +381,6 @@ def build_background_pdf(image_path, output_path):
         + compressed
         + b"\nendstream"
     )
-
-    image_body = (
-        f"<< /Type /XObject /Subtype /Image "
-        f"/Width {img_width} /Height {img_height} "
-        f"/ColorSpace {image_color_space} /BitsPerComponent 8 "
-        f"/Filter /DCTDecode{image_decode} /Length {len(jpeg_data)} >>\nstream\n"
-    ).encode("ascii") + jpeg_data + b"\nendstream"
 
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",

@@ -11,10 +11,17 @@ import os
 import re
 import zlib
 
-from generate_pdf import TrueTypeFont, read_jpeg_info, rgb_op, FONT_PATH
+from generate_pdf import TrueTypeFont, FONT_PATH
+from pdf_cmyk import (
+    cmyk_image_object_body,
+    cmyk_op,
+    load_cmyk_image,
+    rgb_to_cmyk,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.join(BASE_DIR, "build")
+CACHE_DIR = os.path.join(BUILD_DIR, ".image_cache")
 RULES_FILE = os.path.join(BASE_DIR, "rules.md")
 IMAGE_FILE = os.path.join(BASE_DIR, "rules.jpeg")
 
@@ -45,8 +52,9 @@ TOP_MARGIN_RATIO = 0.10
 BOTTOM_MARGIN_RATIO = 0.10
 
 # --- Оформление текста ---
-TEXT_COLOR = (0.8, 0.45, 0.25)       # заголовки, маркеры списков, линии таблиц
-BODY_TEXT_COLOR = (0.35, 0.05, 0.02)  # основной текст правил (чуть светлее)
+# Цвета в CMYK (переведены из RGB).
+TEXT_COLOR = rgb_to_cmyk((0.8, 0.45, 0.25))       # заголовки, маркеры, линии таблиц
+BODY_TEXT_COLOR = rgb_to_cmyk((0.35, 0.05, 0.02))  # основной текст правил (чуть светлее)
 STROKE_RATIO = 0.015        # лёгкое утолщение обычного текста
 BOLD_STROKE_RATIO = 0.055   # утолщение для **жирного** (в шрифте нет жирного начертания)
 
@@ -67,7 +75,7 @@ TABLE_ROW_PADDING = 3.5
 # искажение пропорций), "cover" — с сохранением пропорций и обрезкой,
 # "contain" — целиком с полями.
 IMAGE_FIT = "stretch"
-PAGE_BG_COLOR = (0.996, 0.953, 0.851)
+PAGE_BG_COLOR = rgb_to_cmyk((0.996, 0.953, 0.851))
 
 # --- Разбор markdown ---
 
@@ -498,7 +506,7 @@ VERTICAL_CENTER = None  # вычисляется по шрифту
 def text_cmds(font, x, baseline, size, text, bold, color):
     hex_text = "".join(f"{font.glyph_id(ch):04X}" for ch in text)
     stroke = size * (BOLD_STROKE_RATIO if bold else STROKE_RATIO)
-    cmds = [rgb_op("rg", color), rgb_op("RG", color), f"{stroke:.3f} w"]
+    cmds = [cmyk_op("k", color), cmyk_op("K", color), f"{stroke:.3f} w"]
     cmds.append(
         f"BT /F1 {size:.2f} Tf 2 Tr {x:.2f} {baseline:.2f} Td <{hex_text}> Tj ET"
     )
@@ -544,7 +552,7 @@ def draw_table(cmds, op, x0, y_top, font, x_right):
         y -= row_h
         if r_idx == 0 or r_idx == len(op.rows) - 1:
             ln_y = y - 0.5
-            cmds.append(rgb_op("RG", TEXT_COLOR))
+            cmds.append(cmyk_op("K", TEXT_COLOR))
             cmds.append("0.6 w")
             cmds.append(f"{x0:.2f} {ln_y:.2f} m {x_right:.2f} {ln_y:.2f} l S")
 
@@ -642,17 +650,8 @@ def build_document(font, panels, sheets, output_path):
     FONT = font
     used_gids = collect_gids(panels, sheets)
 
-    with open(IMAGE_FILE, "rb") as f:
-        jpeg_data = f.read()
-    img_width, img_height, components = read_jpeg_info(IMAGE_FILE)
-    if components == 1:
-        image_color_space, image_decode = "/DeviceGray", ""
-    elif components == 3:
-        image_color_space, image_decode = "/DeviceRGB", ""
-    elif components == 4:
-        image_color_space, image_decode = "/DeviceCMYK", " /Decode [1 0 1 0 1 0 1 0]"
-    else:
-        raise ValueError(f"Unsupported JPEG component count: {components}")
+    img_width, img_height, image_data = load_cmyk_image(IMAGE_FILE, CACHE_DIR)
+    image_body = cmyk_image_object_body(img_width, img_height, image_data)
 
     objects = []
 
@@ -701,16 +700,7 @@ def build_document(font, panels, sheets, output_path):
         ).encode("ascii")
     )
 
-    image_id = add_object(
-        (
-            f"<< /Type /XObject /Subtype /Image "
-            f"/Width {img_width} /Height {img_height} "
-            f"/ColorSpace {image_color_space} /BitsPerComponent 8 "
-            f"/Filter /DCTDecode{image_decode} /Length {len(jpeg_data)} >>\nstream\n"
-        ).encode("ascii")
-        + jpeg_data
-        + b"\nendstream"
-    )
+    image_id = add_object(image_body)
 
     img_x, img_y, img_w, img_h = image_placement(img_width, img_height)
 
@@ -720,7 +710,7 @@ def build_document(font, panels, sheets, output_path):
         commands.append("q")
         commands.append(f"0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f} re W n")
         if IMAGE_FIT == "contain":
-            commands.append(rgb_op("rg", PAGE_BG_COLOR))
+            commands.append(cmyk_op("k", PAGE_BG_COLOR))
             commands.append(f"0 0 {PAGE_WIDTH:.2f} {PAGE_HEIGHT:.2f} re f")
         commands.append(
             f"{img_w:.2f} 0 0 {img_h:.2f} {img_x:.2f} {img_y:.2f} cm /RulesImage Do"
