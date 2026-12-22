@@ -11,11 +11,15 @@ from pdf_cmyk import (
 # --- Размеры и сетка ---
 PAGE_WIDTH = 595.28   # A4, пункты
 PAGE_HEIGHT = 841.89
+# Поля для резки: отступ от каждого края листа до сетки карт.
+MM_TO_PT = 72.0 / 25.4
+PAGE_MARGIN_MM = 3.0
+PAGE_MARGIN = PAGE_MARGIN_MM * MM_TO_PT
 COLS = 4
 ROWS = 4
 
 # Зазор между картами (белый). 1 px = 0.75 pt (как в браузере/CSS).
-GAP_PX = 1
+GAP_PX = 0
 PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
 
@@ -59,8 +63,12 @@ def build_pdf(output_path):
     img_width, img_height, image_data = load_cmyk_image(image_path, CACHE_DIR)
     image_body = cmyk_image_object_body(img_width, img_height, image_data)
 
-    card_width = (PAGE_WIDTH - CARD_GAP * (COLS - 1)) / COLS
-    card_height = (PAGE_HEIGHT - CARD_GAP * (ROWS - 1)) / ROWS
+    card_width = (
+        PAGE_WIDTH - 2 * PAGE_MARGIN - CARD_GAP * (COLS - 1)
+    ) / COLS
+    card_height = (
+        PAGE_HEIGHT - 2 * PAGE_MARGIN - CARD_GAP * (ROWS - 1)
+    ) / ROWS
 
     commands = []
     # Белый фон листа в CMYK (зазоры между картами остаются белыми).
@@ -69,8 +77,8 @@ def build_pdf(output_path):
 
     for row in range(ROWS):
         for col in range(COLS):
-            left = col * (card_width + CARD_GAP)
-            top = PAGE_HEIGHT - row * (card_height + CARD_GAP)
+            left = PAGE_MARGIN + col * (card_width + CARD_GAP)
+            top = PAGE_HEIGHT - PAGE_MARGIN - row * (card_height + CARD_GAP)
             bottom = top - card_height
 
             x, y, draw_width, draw_height = image_placement(

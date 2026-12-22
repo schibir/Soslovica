@@ -17,6 +17,10 @@ FONT_PATH = os.path.join(
 )
 PAGE_WIDTH = 595.28
 PAGE_HEIGHT = 841.89
+# Поля для резки: отступ от каждого края листа до сетки карт.
+MM_TO_PT = 72.0 / 25.4
+PAGE_MARGIN_MM = 3.0
+PAGE_MARGIN = PAGE_MARGIN_MM * MM_TO_PT
 COLS = 4
 ROWS = 4
 CARDS_PER_PAGE = COLS * ROWS  # 16
@@ -243,9 +247,13 @@ def build_pdf(words, font, image_path, output_path):
 
     image_id = add_object(image_body)
 
-    # Карты заполняют лист от края до края, между ними — белый зазор CARD_GAP.
-    card_width = (PAGE_WIDTH - CARD_GAP * (COLS - 1)) / COLS
-    card_height = (PAGE_HEIGHT - CARD_GAP * (ROWS - 1)) / ROWS
+    # Карты заполняют область с полями PAGE_MARGIN, между ними — белый зазор CARD_GAP.
+    card_width = (
+        PAGE_WIDTH - 2 * PAGE_MARGIN - CARD_GAP * (COLS - 1)
+    ) / COLS
+    card_height = (
+        PAGE_HEIGHT - 2 * PAGE_MARGIN - CARD_GAP * (ROWS - 1)
+    ) / ROWS
     max_font_size = MAX_FONT_SIZE
     vertical_center_factor = (font.ascent + font.descent) / 2.0 / font.units_per_em
 
@@ -263,11 +271,11 @@ def build_pdf(words, font, image_path, output_path):
         for idx, gids in enumerate(page_words):
             row = idx // COLS
             col = idx % COLS
-            card_left = col * (card_width + CARD_GAP)
-            card_top = PAGE_HEIGHT - row * (card_height + CARD_GAP)
+            card_left = PAGE_MARGIN + col * (card_width + CARD_GAP)
+            card_top = PAGE_HEIGHT - PAGE_MARGIN - row * (card_height + CARD_GAP)
             card_bottom = card_top - card_height
             center_x = card_left + card_width / 2.0
-            center_y = card_bottom + card_height / 2.0
+            center_y = card_bottom + card_height * 0.8
 
             # Картинка-шаблон карты, обрезанная строго по её границам.
             commands.append("q")

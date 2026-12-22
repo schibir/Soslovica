@@ -106,7 +106,9 @@ not duplicated across sets.
 - A4: `595.28 × 841.89` pt (PDF points, 1 pt = 1/72 inch).
 - 4 × 4 grid, 16 cards per page.
 - 6 pages per document, 96 cards total.
-- Cards fill the sheet edge to edge with no outer margins.
+- Cards are inset from every sheet edge by `PAGE_MARGIN`, 2 mm by default
+  (`PAGE_MARGIN_MM = 2.0`, `MM_TO_PT = 72.0 / 25.4`), leaving a white border
+  for cutting.
 - Between cards there is a white gap `CARD_GAP`, 1 px = 0.75 pt by default.
   The gap serves as a cutting guide.
 - Each card is filled with its set's JPEG template, clipped to the exact card
@@ -116,6 +118,17 @@ not duplicated across sets.
 ### Appearance Settings
 
 ```python
+PAGE_WIDTH = 595.28
+PAGE_HEIGHT = 841.89
+MM_TO_PT = 72.0 / 25.4
+PAGE_MARGIN_MM = 2.0
+PAGE_MARGIN = PAGE_MARGIN_MM * MM_TO_PT
+COLS = 4
+ROWS = 4
+CARDS_PER_PAGE = COLS * ROWS  # 16
+PAGES_PER_DOC = 6
+WORDS_PER_DOC = CARDS_PER_PAGE * PAGES_PER_DOC  # 96
+
 GAP_PX = 1
 PX_TO_PT = 0.75
 CARD_GAP = GAP_PX * PX_TO_PT
@@ -189,6 +202,11 @@ Main settings:
 ```python
 IMAGE_FILE   = "Soslovica_back.jpeg"
 OUTPUT_FILE  = "backs.pdf"
+MM_TO_PT     = 72.0 / 25.4
+PAGE_MARGIN_MM = 2.0
+PAGE_MARGIN   = PAGE_MARGIN_MM * MM_TO_PT
+COLS = 4
+ROWS = 4
 GAP_PX       = 1
 PX_TO_PT     = 0.75
 CARD_GAP     = GAP_PX * PX_TO_PT
