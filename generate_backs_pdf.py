@@ -11,8 +11,8 @@ from pdf_cmyk import (
 # --- Размеры и сетка ---
 PAGE_WIDTH = 595.28   # A4, пункты
 PAGE_HEIGHT = 841.89
-COLS = 5
-ROWS = 5
+COLS = 4
+ROWS = 4
 
 # Зазор между картами (белый). 1 px = 0.75 pt (как в браузере/CSS).
 GAP_PX = 1

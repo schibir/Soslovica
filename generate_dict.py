@@ -13,6 +13,7 @@ red_begin = 3000
 red_end = 4000
 
 max_word_length = 10
+cards_per_deck = 96
 
 
 def read_words(filename):
@@ -28,7 +29,7 @@ def read_words(filename):
 def sample(words, begin, end, filename):
     pool = words[begin:min(end, len(words))]
     pool = [word for word in pool if len(word) <= max_word_length]
-    chosen = random.sample(pool, min(125, len(pool)))
+    chosen = random.sample(pool, min(cards_per_deck, len(pool)))
     random_index = random.randrange(len(chosen))
     chosen[random_index] = "сословица"
     with open(os.path.join(BUILD_DIR, filename), "w", encoding="utf-8") as f:

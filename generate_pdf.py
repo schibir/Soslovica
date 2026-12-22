@@ -17,11 +17,11 @@ FONT_PATH = os.path.join(
 )
 PAGE_WIDTH = 595.28
 PAGE_HEIGHT = 841.89
-COLS = 5
-ROWS = 5
-CARDS_PER_PAGE = COLS * ROWS  # 25
-PAGES_PER_DOC = 5
-WORDS_PER_DOC = CARDS_PER_PAGE * PAGES_PER_DOC  # 125
+COLS = 4
+ROWS = 4
+CARDS_PER_PAGE = COLS * ROWS  # 16
+PAGES_PER_DOC = 6
+WORDS_PER_DOC = CARDS_PER_PAGE * PAGES_PER_DOC  # 96
 
 # --- Настройки внешнего вида карт ---
 # Зазор между картами (белый). 1 px = 0.75 pt (как в CSS/браузере).
@@ -177,7 +177,7 @@ def read_words(path, count):
 
 
 def build_pdf(words, font, image_path, output_path):
-    """Build a PDF with 5 pages, each holding a 5x5 grid of cards."""
+    """Build a PDF with 6 pages, each holding a 4x4 grid of cards."""
     used_gids = set()
     word_gids = []
     for word in words:

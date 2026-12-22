@@ -17,18 +17,18 @@ operators), so no internet access or `pip install` is required.
 | --- | --- |
 | `rus_nouns_freq_56k.txt` | Source dictionary: 56,403 Russian nouns, one word per line, sorted by frequency, UTF-8. Do not modify. |
 | `generate_dict.py` | Randomly samples words from the dictionary and writes `build/green.txt`, `build/yellow.txt`, `build/red.txt`. |
-| `generate_pdf.py` | Generates `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` — 125 card fronts per document using colored frame templates — plus full-page background sheets `build/title.pdf` (from `title.jpeg`) and `build/route.pdf` (from `route.jpeg`). |
+| `generate_pdf.py` | Generates `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` — 96 card fronts per document using colored frame templates — plus full-page background sheets `build/title.pdf` (from `title.jpeg`) and `build/route.pdf` (from `route.jpeg`). |
 | `pdf_cmyk.py` | Pure-Python baseline JPEG decoder and RGB → CMYK conversion; builds `/DeviceCMYK` `FlateDecode` image XObjects (with cache in `build/.image_cache`), CMYK color operators (`k` / `K`) and `rgb_to_cmyk()`. |
 | `green.jpeg`, `yellow.jpeg`, `red.jpeg` | Card-front frame/background templates (parchment with ornate borders) for the three card sets. |
-| `generate_backs_pdf.py` | Generates `build/backs.pdf` — one sheet with 25 identical card backs from `Soslovica_back.jpeg`. |
+| `generate_backs_pdf.py` | Generates `build/backs.pdf` — one sheet with 16 identical card backs from `Soslovica_back.jpeg`. |
 | `Soslovica_back.jpeg` | Source image for the card back design (864 × 1152, baseline JPEG). |
 | `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf` | Active card-front word font — Monomachus (old-style display font with Cyrillic, all-caps look). |
 | `fonts/monomachus-1.0-prerelease.ttf/OFL.txt` | SIL Open Font License for Monomachus. |
 | `fonts/BriarCrown-Regular.ttf` | Previous card-front font, kept as an unused alternative. |
 | `fonts/BriarCrown-LICENSE.txt` | License for the Briar Crown font (free for commercial use, PDF embedding allowed). |
-| `build/green.txt`, `build/yellow.txt`, `build/red.txt` | Current word sets, 125 lines each, UTF-8. |
-| `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` | Card fronts: 5 pages × 25 cards = 125 cards per document. |
-| `build/backs.pdf` | Card backs: 1 page × 25 cards. |
+| `build/green.txt`, `build/yellow.txt`, `build/red.txt` | Current word sets, 96 lines each, UTF-8. |
+| `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` | Card fronts: 6 pages × 16 cards = 96 cards per document. |
+| `build/backs.pdf` | Card backs: 1 page × 16 cards. |
 | `title.jpeg` | Title/credits two-panel artwork (1152 × 864) — background for `build/title.pdf`. |
 | `route.jpeg` | Game-board track artwork with circles 1–42 (864 × 1152) — background for `build/route.pdf`. |
 | `build/title.pdf` | Title sheet: 1 A4 landscape page, `title.jpeg` edge to edge. |
@@ -92,7 +92,7 @@ Logic:
 - for each set, a slice of the original dictionary `[begin:end]` is taken —
   the bounds are indices in the source file, not counts of matching words;
 - words longer than `max_word_length` (currently 10 characters) are filtered out;
-- 125 words are randomly chosen from the remainder (`random.sample`);
+- 96 words are randomly chosen from the remainder (`random.sample`);
 - the result is written one word per line in UTF-8 to `build/<name>.txt`
   (the `build/` folder is created if missing).
 
@@ -104,8 +104,8 @@ not duplicated across sets.
 ### Layout
 
 - A4: `595.28 × 841.89` pt (PDF points, 1 pt = 1/72 inch).
-- 5 × 5 grid, 25 cards per page.
-- 5 pages per document, 125 cards total.
+- 4 × 4 grid, 16 cards per page.
+- 6 pages per document, 96 cards total.
 - Cards fill the sheet edge to edge with no outer margins.
 - Between cards there is a white gap `CARD_GAP`, 1 px = 0.75 pt by default.
   The gap serves as a cutting guide.
@@ -147,8 +147,8 @@ DOCUMENTS = [
   `TEXT_PADDING`. The safe width was chosen so long words stay inside the thick
   ornamental frame.
 - The JPEG template is decoded and converted to CMYK, then embedded once per
-  document as a `/DeviceCMYK` `FlateDecode` image XObject and reused for all 25
-  cards on each of the 5 pages.
+  document as a `/DeviceCMYK` `FlateDecode` image XObject and reused for all 16
+  cards on each of the 6 pages.
 - Uses `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf`, an old-style Cyrillic
   display font (SIL OFL) chosen by the project owner. The font is embedded in
   the PDF (Type0 / CIDFontType2 / Identity-H), so Cyrillic renders and prints
@@ -181,7 +181,7 @@ BACKGROUNDS = [
 
 ## generate_backs_pdf.py — Card Backs
 
-Generates `build/backs.pdf`: one A4 sheet, 5 × 5 grid, 25 identical card backs
+Generates `build/backs.pdf`: one A4 sheet, 4 × 4 grid, 16 identical card backs
 made from `Soslovica_back.jpeg`. The layout and gap match `generate_pdf.py`.
 
 Main settings:
@@ -201,7 +201,7 @@ CARD_BG_COLOR = rgb_to_cmyk((1.0, 1.0, 1.0))  # card background for "contain"
 ```
 
 The image is decoded and converted to CMYK, embedded once into the PDF as a
-`/DeviceCMYK` `FlateDecode` image XObject, and reused for all 25 cards. Each
+`/DeviceCMYK` `FlateDecode` image XObject, and reused for all 16 cards. Each
 card is clipped to its exact bounds so the image never bleeds into the white
 cutting gap.
 
@@ -364,7 +364,7 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
 - **Do not modify `rus_nouns_freq_56k.txt`.** It is the source data; word order
   determines the ranges.
 - **Ranges are line-index based**, not word counts. After the length filter,
-  each set still gets 125 matching words if enough are available.
+  each set still gets 96 matching words if enough are available.
 - **A 1 px gap equals 0.75 pt**, not a physical printer pixel. At 300 dpi it is
   about 3 printer dots wide. That is enough for cutting; adjust `GAP_PX` /
   `PX_TO_PT` if needed.
@@ -396,9 +396,9 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
 
 ## Current State
 
-- Dictionaries and PDFs are rebuilt; each set has 125 words up to 10 characters
+- Dictionaries and PDFs are rebuilt; each set has 96 words up to 10 characters
   long.
-- `build/backs.pdf` contains 25 identical card backs generated from
+- `build/backs.pdf` contains 16 identical card backs generated from
   `Soslovica_back.jpeg`.
 - Front PDFs use the Monomachus font with slight stroke emboldening
   (`TEXT_STROKE_RATIO = 0.02`) over `green.jpeg` / `yellow.jpeg` / `red.jpeg`
