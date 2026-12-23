@@ -13,7 +13,7 @@ PAGE_WIDTH = 1190.55   # A3 горизонтальный, пункты
 PAGE_HEIGHT = 841.89
 # Поля для резки: отступ от каждого края листа до сетки карт.
 MM_TO_PT = 72.0 / 25.4
-PAGE_MARGIN_MM = 3.0
+PAGE_MARGIN_MM = 7.0
 PAGE_MARGIN = PAGE_MARGIN_MM * MM_TO_PT
 # Зазор между двумя половинами листа (по 4 колонки карт в каждой), мм.
 HALF_GAP_MM = 3.0

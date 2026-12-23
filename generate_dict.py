@@ -12,7 +12,7 @@ yellow_end = 2000
 red_begin = 3000
 red_end = 4000
 
-max_word_length = 10
+max_word_length = 9
 cards_per_deck = 96
 
 
