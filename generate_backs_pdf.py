@@ -9,14 +9,18 @@ from pdf_cmyk import (
 )
 
 # --- Размеры и сетка ---
-PAGE_WIDTH = 595.28   # A4, пункты
+PAGE_WIDTH = 1190.55   # A3 горизонтальный, пункты
 PAGE_HEIGHT = 841.89
 # Поля для резки: отступ от каждого края листа до сетки карт.
 MM_TO_PT = 72.0 / 25.4
 PAGE_MARGIN_MM = 3.0
 PAGE_MARGIN = PAGE_MARGIN_MM * MM_TO_PT
-COLS = 4
+# Зазор между двумя половинами листа (по 4 колонки карт в каждой), мм.
+HALF_GAP_MM = 3.0
+HALF_GAP = HALF_GAP_MM * MM_TO_PT
+COLS = 8
 ROWS = 4
+HALF_COLS = COLS // 2
 
 # Зазор между картами (белый). 1 px = 0.75 pt (как в браузере/CSS).
 GAP_PX = 0
@@ -63,9 +67,10 @@ def build_pdf(output_path):
     img_width, img_height, image_data = load_cmyk_image(image_path, CACHE_DIR)
     image_body = cmyk_image_object_body(img_width, img_height, image_data)
 
+    half_width = (PAGE_WIDTH - 2 * PAGE_MARGIN - HALF_GAP) / 2.0
     card_width = (
-        PAGE_WIDTH - 2 * PAGE_MARGIN - CARD_GAP * (COLS - 1)
-    ) / COLS
+        half_width - CARD_GAP * (HALF_COLS - 1)
+    ) / HALF_COLS
     card_height = (
         PAGE_HEIGHT - 2 * PAGE_MARGIN - CARD_GAP * (ROWS - 1)
     ) / ROWS
@@ -77,7 +82,10 @@ def build_pdf(output_path):
 
     for row in range(ROWS):
         for col in range(COLS):
-            left = PAGE_MARGIN + col * (card_width + CARD_GAP)
+            half_index = col // HALF_COLS
+            col_in_half = col % HALF_COLS
+            half_left = PAGE_MARGIN + half_index * (half_width + HALF_GAP)
+            left = half_left + col_in_half * (card_width + CARD_GAP)
             top = PAGE_HEIGHT - PAGE_MARGIN - row * (card_height + CARD_GAP)
             bottom = top - card_height
 

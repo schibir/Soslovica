@@ -17,18 +17,18 @@ operators), so no internet access or `pip install` is required.
 | --- | --- |
 | `rus_nouns_freq_56k.txt` | Source dictionary: 56,403 Russian nouns, one word per line, sorted by frequency, UTF-8. Do not modify. |
 | `generate_dict.py` | Randomly samples words from the dictionary and writes `build/green.txt`, `build/yellow.txt`, `build/red.txt`. |
-| `generate_pdf.py` | Generates `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` — 96 card fronts per document using colored frame templates — plus full-page background sheets `build/title.pdf` (from `title.jpeg`) and `build/route.pdf` (from `route.jpeg`). |
+| `generate_pdf.py` | Generates `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` — 96 card fronts per document on A3 landscape sheets using colored frame templates — plus full-page A4 background sheets `build/title.pdf` (from `title.jpeg`) and `build/route.pdf` (from `route.jpeg`). |
 | `pdf_cmyk.py` | Pure-Python baseline JPEG decoder and RGB → CMYK conversion; builds `/DeviceCMYK` `FlateDecode` image XObjects (with cache in `build/.image_cache`), CMYK color operators (`k` / `K`) and `rgb_to_cmyk()`. |
 | `green.jpeg`, `yellow.jpeg`, `red.jpeg` | Card-front frame/background templates (parchment with ornate borders) for the three card sets. |
-| `generate_backs_pdf.py` | Generates `build/backs.pdf` — one sheet with 16 identical card backs from `Soslovica_back.jpeg`. |
+| `generate_backs_pdf.py` | Generates `build/backs.pdf` — one A3 landscape sheet with 32 identical card backs from `Soslovica_back.jpeg`. |
 | `Soslovica_back.jpeg` | Source image for the card back design (864 × 1152, baseline JPEG). |
 | `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf` | Active card-front word font — Monomachus (old-style display font with Cyrillic, all-caps look). |
 | `fonts/monomachus-1.0-prerelease.ttf/OFL.txt` | SIL Open Font License for Monomachus. |
 | `fonts/BriarCrown-Regular.ttf` | Previous card-front font, kept as an unused alternative. |
 | `fonts/BriarCrown-LICENSE.txt` | License for the Briar Crown font (free for commercial use, PDF embedding allowed). |
 | `build/green.txt`, `build/yellow.txt`, `build/red.txt` | Current word sets, 96 lines each, UTF-8. |
-| `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` | Card fronts: 6 pages × 16 cards = 96 cards per document. |
-| `build/backs.pdf` | Card backs: 1 page × 16 cards. |
+| `build/green.pdf`, `build/yellow.pdf`, `build/red.pdf` | Card fronts: 3 A3 landscape pages × 32 cards = 96 cards per document. |
+| `build/backs.pdf` | Card backs: 1 A3 landscape page × 32 cards. |
 | `title.jpeg` | Title/credits two-panel artwork (1152 × 864) — background for `build/title.pdf`. |
 | `route.jpeg` | Game-board track artwork with circles 1–42 (864 × 1152) — background for `build/route.pdf`. |
 | `build/title.pdf` | Title sheet: 1 A4 landscape page, `title.jpeg` edge to edge. |
@@ -103,14 +103,16 @@ not duplicated across sets.
 
 ### Layout
 
-- A4: `595.28 × 841.89` pt (PDF points, 1 pt = 1/72 inch).
-- 4 × 4 grid, 16 cards per page.
-- 6 pages per document, 96 cards total.
-- Cards are inset from every sheet edge by `PAGE_MARGIN`, 2 mm by default
-  (`PAGE_MARGIN_MM = 2.0`, `MM_TO_PT = 72.0 / 25.4`), leaving a white border
+- A3 landscape: `1190.55 × 841.89` pt (PDF points, 1 pt = 1/72 inch).
+- 8 × 4 grid, 32 cards per page, split into two 4-column halves.
+- 3 pages per document, 96 cards total.
+- Cards are inset from every sheet edge by `PAGE_MARGIN`, 3 mm by default
+  (`PAGE_MARGIN_MM = 3.0`, `MM_TO_PT = 72.0 / 25.4`), leaving a white border
   for cutting.
-- Between cards there is a white gap `CARD_GAP`, 1 px = 0.75 pt by default.
-  The gap serves as a cutting guide.
+- Between the two 4-column halves there is a white gap `HALF_GAP`, 3 mm by
+  default (`HALF_GAP_MM = 3.0`).
+- Between cards within each half there is a white gap `CARD_GAP`, 1 px = 0.75 pt
+  by default. The gaps serve as cutting guides.
 - Each card is filled with its set's JPEG template, clipped to the exact card
   bounds so it never bleeds into the white gap. The thick frame is part of the
   image; no extra border is drawn.
@@ -118,15 +120,18 @@ not duplicated across sets.
 ### Appearance Settings
 
 ```python
-PAGE_WIDTH = 595.28
+PAGE_WIDTH = 1190.55
 PAGE_HEIGHT = 841.89
 MM_TO_PT = 72.0 / 25.4
-PAGE_MARGIN_MM = 2.0
+PAGE_MARGIN_MM = 3.0
 PAGE_MARGIN = PAGE_MARGIN_MM * MM_TO_PT
-COLS = 4
+HALF_GAP_MM = 3.0
+HALF_GAP = HALF_GAP_MM * MM_TO_PT
+COLS = 8
 ROWS = 4
-CARDS_PER_PAGE = COLS * ROWS  # 16
-PAGES_PER_DOC = 6
+HALF_COLS = COLS // 2
+CARDS_PER_PAGE = COLS * ROWS  # 32
+PAGES_PER_DOC = 3
 WORDS_PER_DOC = CARDS_PER_PAGE * PAGES_PER_DOC  # 96
 
 GAP_PX = 1
@@ -160,8 +165,8 @@ DOCUMENTS = [
   `TEXT_PADDING`. The safe width was chosen so long words stay inside the thick
   ornamental frame.
 - The JPEG template is decoded and converted to CMYK, then embedded once per
-  document as a `/DeviceCMYK` `FlateDecode` image XObject and reused for all 16
-  cards on each of the 6 pages.
+  document as a `/DeviceCMYK` `FlateDecode` image XObject and reused for all 32
+  cards on each of the 3 pages.
 - Uses `fonts/monomachus-1.0-prerelease.ttf/Monomachus.ttf`, an old-style Cyrillic
   display font (SIL OFL) chosen by the project owner. The font is embedded in
   the PDF (Type0 / CIDFontType2 / Identity-H), so Cyrillic renders and prints
@@ -187,27 +192,34 @@ BACKGROUNDS = [
 
 - `build_background_pdf(image_path, output_path)` embeds the image once as a
   `/DeviceCMYK` `FlateDecode` XObject and stretches it over the whole page.
-- Page orientation follows the image: landscape images (`title.jpeg`) get A4
-  landscape (841.89 × 595.28 pt), portrait images (`route.jpeg`) get A4
-  portrait (595.28 × 841.89 pt).
+- Background sheets stay A4 (not A3): page orientation follows the image, so
+  landscape images (`title.jpeg`) get A4 landscape (841.89 × 595.28 pt) and
+  portrait images (`route.jpeg`) get A4 portrait (595.28 × 841.89 pt).
 - No font or text is embedded in these PDFs.
 
 ## generate_backs_pdf.py — Card Backs
 
-Generates `build/backs.pdf`: one A4 sheet, 4 × 4 grid, 16 identical card backs
-made from `Soslovica_back.jpeg`. The layout and gap match `generate_pdf.py`.
+Generates `build/backs.pdf`: one A3 landscape sheet, 8 × 4 grid (two 4-column
+halves with a 3 mm gap between them), 32 identical card backs made from
+`Soslovica_back.jpeg`. The layout matches `generate_pdf.py`; card backs have
+`GAP_PX = 0` by default.
 
 Main settings:
 
 ```python
+PAGE_WIDTH   = 1190.55
+PAGE_HEIGHT  = 841.89
 IMAGE_FILE   = "Soslovica_back.jpeg"
 OUTPUT_FILE  = "backs.pdf"
 MM_TO_PT     = 72.0 / 25.4
-PAGE_MARGIN_MM = 2.0
+PAGE_MARGIN_MM = 3.0
 PAGE_MARGIN   = PAGE_MARGIN_MM * MM_TO_PT
-COLS = 4
+HALF_GAP_MM  = 3.0
+HALF_GAP     = HALF_GAP_MM * MM_TO_PT
+COLS = 8
 ROWS = 4
-GAP_PX       = 1
+HALF_COLS = COLS // 2
+GAP_PX       = 0
 PX_TO_PT     = 0.75
 CARD_GAP     = GAP_PX * PX_TO_PT
 
@@ -219,9 +231,9 @@ CARD_BG_COLOR = rgb_to_cmyk((1.0, 1.0, 1.0))  # card background for "contain"
 ```
 
 The image is decoded and converted to CMYK, embedded once into the PDF as a
-`/DeviceCMYK` `FlateDecode` image XObject, and reused for all 16 cards. Each
+`/DeviceCMYK` `FlateDecode` image XObject, and reused for all 32 cards. Each
 card is clipped to its exact bounds so the image never bleeds into the white
-cutting gap.
+cutting gaps.
 
 ## generate_rules.py — Rules Booklet
 
@@ -416,8 +428,10 @@ python -c "print(len(open('build/green.txt', encoding='utf-8').read().split()))"
 
 - Dictionaries and PDFs are rebuilt; each set has 96 words up to 10 characters
   long.
-- `build/backs.pdf` contains 16 identical card backs generated from
-  `Soslovica_back.jpeg`.
+- `build/backs.pdf` contains 32 identical card backs on one A3 landscape sheet,
+  generated from `Soslovica_back.jpeg`.
+- Card front sheets are A3 landscape, 8 × 4 cards per page (two 4-column halves
+  separated by a 3 mm cutting gap), 3 pages per document.
 - Front PDFs use the Monomachus font with slight stroke emboldening
   (`TEXT_STROKE_RATIO = 0.02`) over `green.jpeg` / `yellow.jpeg` / `red.jpeg`
   frame templates; text is constrained to the 80% safe width inside the frame.

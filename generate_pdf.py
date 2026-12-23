@@ -15,17 +15,25 @@ CACHE_DIR = os.path.join(BUILD_DIR, ".image_cache")
 FONT_PATH = os.path.join(
     BASE_DIR, "fonts", "monomachus-1.0-prerelease.ttf", "Monomachus.ttf"
 )
-PAGE_WIDTH = 595.28
+PAGE_WIDTH = 1190.55   # A3 горизонтальный, pt
 PAGE_HEIGHT = 841.89
 # Поля для резки: отступ от каждого края листа до сетки карт.
 MM_TO_PT = 72.0 / 25.4
 PAGE_MARGIN_MM = 3.0
 PAGE_MARGIN = PAGE_MARGIN_MM * MM_TO_PT
-COLS = 4
+# Зазор между двумя половинами листа (по 4 колонки карт в каждой), мм.
+HALF_GAP_MM = 3.0
+HALF_GAP = HALF_GAP_MM * MM_TO_PT
+COLS = 8
 ROWS = 4
-CARDS_PER_PAGE = COLS * ROWS  # 16
-PAGES_PER_DOC = 6
+HALF_COLS = COLS // 2
+CARDS_PER_PAGE = COLS * ROWS  # 32
+PAGES_PER_DOC = 3
 WORDS_PER_DOC = CARDS_PER_PAGE * PAGES_PER_DOC  # 96
+
+# Фоновые листы (title.pdf, route.pdf) остаются формата A4.
+BACKGROUND_WIDTH = 595.28
+BACKGROUND_HEIGHT = 841.89
 
 # --- Настройки внешнего вида карт ---
 # Зазор между картами (белый). 1 px = 0.75 pt (как в CSS/браузере).
@@ -181,7 +189,7 @@ def read_words(path, count):
 
 
 def build_pdf(words, font, image_path, output_path):
-    """Build a PDF with 6 pages, each holding a 4x4 grid of cards."""
+    """Build a PDF with 3 pages, each holding an 8x4 grid of cards on A3 landscape."""
     used_gids = set()
     word_gids = []
     for word in words:
@@ -247,10 +255,12 @@ def build_pdf(words, font, image_path, output_path):
 
     image_id = add_object(image_body)
 
-    # Карты заполняют область с полями PAGE_MARGIN, между ними — белый зазор CARD_GAP.
+    # Карты заполняют две половины листа с полями PAGE_MARGIN; между картами
+    # внутри половины — белый зазор CARD_GAP, между половинами — HALF_GAP.
+    half_width = (PAGE_WIDTH - 2 * PAGE_MARGIN - HALF_GAP) / 2.0
     card_width = (
-        PAGE_WIDTH - 2 * PAGE_MARGIN - CARD_GAP * (COLS - 1)
-    ) / COLS
+        half_width - CARD_GAP * (HALF_COLS - 1)
+    ) / HALF_COLS
     card_height = (
         PAGE_HEIGHT - 2 * PAGE_MARGIN - CARD_GAP * (ROWS - 1)
     ) / ROWS
@@ -271,7 +281,10 @@ def build_pdf(words, font, image_path, output_path):
         for idx, gids in enumerate(page_words):
             row = idx // COLS
             col = idx % COLS
-            card_left = PAGE_MARGIN + col * (card_width + CARD_GAP)
+            half_index = col // HALF_COLS
+            col_in_half = col % HALF_COLS
+            half_left = PAGE_MARGIN + half_index * (half_width + HALF_GAP)
+            card_left = half_left + col_in_half * (card_width + CARD_GAP)
             card_top = PAGE_HEIGHT - PAGE_MARGIN - row * (card_height + CARD_GAP)
             card_bottom = card_top - card_height
             center_x = card_left + card_width / 2.0
@@ -370,9 +383,9 @@ def build_background_pdf(image_path, output_path):
     image_body = cmyk_image_object_body(img_width, img_height, image_data)
 
     if img_width > img_height:
-        page_width, page_height = max(PAGE_WIDTH, PAGE_HEIGHT), min(PAGE_WIDTH, PAGE_HEIGHT)
+        page_width, page_height = max(BACKGROUND_WIDTH, BACKGROUND_HEIGHT), min(BACKGROUND_WIDTH, BACKGROUND_HEIGHT)
     else:
-        page_width, page_height = min(PAGE_WIDTH, PAGE_HEIGHT), max(PAGE_WIDTH, PAGE_HEIGHT)
+        page_width, page_height = min(BACKGROUND_WIDTH, BACKGROUND_HEIGHT), max(BACKGROUND_WIDTH, BACKGROUND_HEIGHT)
 
     commands = [
         "0 0 0 0 k",
