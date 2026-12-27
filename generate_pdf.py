@@ -66,6 +66,7 @@ DOCUMENTS = [
 BACKGROUNDS = [
     ("title.jpeg", "title.pdf"),
     ("route.jpeg", "route.pdf"),
+    ("Soslovica_back.jpeg", "title_box.pdf"),
 ]
 
 
