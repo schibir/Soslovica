@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2a1711">
+  <title>Сословица — настольная игра на ассоциации</title>
+  <meta name="description" content="Сословица — настольная игра на ассоциации для 3–6 игроков. Ведущий загадывает карты и называет одно слово, остальные угадывают. Готовый print-and-play комплект.">
+  <meta property="og:title" content="Сословица — настольная игра на ассоциации">
+  <meta property="og:description" content="Слова, ассоциации и немного интуиции. Игра для 3–6 игроков на 25 минут.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/img/title.jpeg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%232a1711'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23d8b25e' stroke-width='3'/%3E%3Ctext x='32' y='43' font-family='Georgia,serif' font-size='30' fill='%23d8b25e' text-anchor='middle'%3E%D0%A1%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Перейти к содержанию</a>
+
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Сословица — на главную">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 44 44" role="img"><circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M22 7v30M7 22h30M11.5 11.5l21 21M32.5 11.5l-21 21" stroke="currentColor" stroke-width=".7" opacity=".65"/><circle cx="22" cy="22" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+        </span>
+        <span class="brand-text">Сословица</span>
+      </a>
+
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
+        <span class="nav-toggle-lines" aria-hidden="true"></span>
+        <span class="visually-hidden">Открыть меню</span>
+      </button>
+
+      <nav class="site-nav" id="site-nav" aria-label="Основная навигация">
+        <a href="#about">Об игре</a>
+        <a href="#components">Состав</a>
+        <a href="#how">Как играть</a>
+        <a href="#publisher">Издателю</a>
+        <a class="nav-cta" href="#download">Скачать</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-texture" aria-hidden="true"></div>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow reveal">Настольная игра на ассоциации</p>
+          <h1 class="wordmark reveal" id="hero-title">Сословица</h1>
+          <p class="hero-lead reveal">Ведущий загадывает карты и называет всего одно слово. Остальные пытаются почувствовать, какие именно слова он имел в виду.</p>
+
+          <ul class="hero-stats reveal" aria-label="Ключевые характеристики">
+            <li><strong>3–6</strong><span>игроков</span></li>
+            <li><strong>25</strong><span>минут</span></li>
+            <li><strong>288</strong><span>карт</span></li>
+          </ul>
+
+          <div class="hero-actions reveal">
+            <a class="btn btn-primary" href="#download">Скачать комплект</a>
+            <a class="btn btn-ghost" href="#how">Как играть</a>
+          </div>
+          <p class="hero-note reveal">Полный print-and-play: карты, поле, фигурки, жетоны и правила.</p>
+        </div>
+
+        <div class="hero-art reveal" aria-hidden="true">
+          <div class="hero-halo"></div>
+          <figure class="hero-card hero-card-green">
+            <img src="assets/img/green.jpeg" alt="" width="864" height="1152">
+            <figcaption>правило</figcaption>
+          </figure>
+          <figure class="hero-card hero-card-yellow">
+            <img src="assets/img/yellow.jpeg" alt="" width="864" height="1152">
+            <figcaption>хор</figcaption>
+          </figure>
+          <figure class="hero-card hero-card-red">
+            <img src="assets/img/red.jpeg" alt="" width="864" height="1152">
+            <figcaption>таинство</figcaption>
+          </figure>
+          <span class="hero-seal">одно<br>слово</span>
+        </div>
+      </div>
+
+      <a class="scroll-hint" href="#about" aria-label="Листать вниз">
+        <span></span>
+      </a>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span>96 зелёных карт</span><span>96 жёлтых карт</span><span>96 красных карт</span><span>42 клетки</span><span>6 фигурок</span><span>6 страниц правил</span>
+        <span>96 зелёных карт</span><span>96 жёлтых карт</span><span>96 красных карт</span><span>42 клетки</span><span>6 фигурок</span><span>6 страниц правил</span>
+      </div>
+    </div>
+
+    <section class="section section-about" id="about">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Об игре</p>
+          <h2>Побеждает не словарный запас,<br>а чувство слова</h2>
+        </div>
+
+        <div class="about-grid">
+          <div class="about-copy reveal">
+            <p class="lead">«Сословица» — игра на ассоциации для компании. Здесь не нужно объяснять слова, рисовать или показывать — нужно угадать, что загадал ведущий, по единственной ассоциации.</p>
+            <p>В каждом раунде ведущий выбирает несколько карт со словами и называет одно слово. Игроки добавляют свои карты, которые, по их мнению, подходят к ассоциации. Затем все карты выкладываются в ряд, и каждый тайно голосует жетонами за те слова, которые считает загаданными.</p>
+            <p>Чем точнее компания чувствует ведущего, тем больше очков получают все. А за «пойманные» чужие карты можно получить больше, чем за собственные.</p>
+          </div>
+
+          <div class="about-quote reveal">
+            <svg class="quote-mark" viewBox="0 0 48 32" aria-hidden="true"><path d="M0 32V17.2C0 7.7 5.5 1.4 16.5 0l2.1 5.3C12.4 7 9.1 10.2 8.6 15H18v17H0Zm30 0V17.2C30 7.7 35.5 1.4 46.5 0l1.5 5.3C40.4 7 37.1 10.2 36.6 15H48v17H30Z" fill="currentColor"/></svg>
+            <blockquote>Объяснить нельзя. Показать нельзя.<br>Можно только ассоциировать.</blockquote>
+            <span>Принцип игры</span>
+          </div>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature reveal">
+            <span class="feature-num">01</span>
+            <h3>Одно слово</h3>
+            <p>Ассоциация должна быть краткой и не может быть однокоренной со словами на загаданных картах. Это держит интригу и оставляет пространство для трактовок.</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-num">02</span>
+            <h3>Тайное голосование</h3>
+            <p>Игроки выкладывают жетоны с номерами карт лицом вниз. Только после одновременного переворота становится ясно, кто насколько хорошо почувствовал замысел ведущего.</p>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-num">03</span>
+            <h3>Цена интуиции</h3>
+            <p>Зелёная карта стоит 1 очко, жёлтая — 2, красная — 4. Чем сложнее слова, тем выше награда — и тем острее ощущение удачной догадки.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-components" id="components">
+      <div class="wrap">
+        <div class="section-head section-head-light reveal">
+          <p class="eyebrow">Состав игры</p>
+          <h2>Что в коробке</h2>
+          <p class="section-sub">Все компоненты уже нарисованы и собраны в печатные листы. Комплект можно напечатать дома или отдать в типографию.</p>
+        </div>
+
+        <div class="components-grid">
+          <article class="component component-decks reveal">
+            <div class="component-label">
+              <span class="kicker">Карты</span>
+              <h3>Три колоды по 96 карт</h3>
+              <p>Зелёная, жёлтая и красная колоды отличаются сложностью слов и количеством очков за карту.</p>
+            </div>
+            <div class="deck-row" aria-hidden="true">
+              <figure class="mini-card mini-green"><img src="assets/img/green.jpeg" alt="" loading="lazy"><figcaption>правило</figcaption></figure>
+              <figure class="mini-card mini-yellow"><img src="assets/img/yellow.jpeg" alt="" loading="lazy"><figcaption>хор</figcaption></figure>
+              <figure class="mini-card mini-red"><img src="assets/img/red.jpeg" alt="" loading="lazy"><figcaption>таинство</figcaption></figure>
+            </div>
+            <ul class="component-facts">
+              <li><b>1</b> очко за зелёную</li>
+              <li><b>2</b> очка за жёлтую</li>
+              <li><b>4</b> очка за красную</li>
+            </ul>
+          </article>
+
+          <article class="component component-board reveal">
+            <div class="component-label">
+              <span class="kicker">Поле</span>
+              <h3>Дорожка на 42 клетки</h3>
+              <p>Замкнутый маршрут: после 42-й клетки фигурка возвращается на первую, а счёт продолжается с учётом полных кругов.</p>
+            </div>
+            <div class="board-frame">
+              <img src="assets/img/route.jpeg" alt="Игровое поле с пронумерованными кружками от 1 до 42" loading="lazy" width="864" height="1152">
+            </div>
+          </article>
+
+          <article class="component component-figure reveal">
+            <div class="component-label">
+              <span class="kicker">Фигурки</span>
+              <h3>Шесть фигурок-солнц</h3>
+              <p>Низкополигональная фигурка диаметром 30 мм. Отдельная 3D-модель готова к печати и литью.</p>
+            </div>
+            <div class="figure-stage">
+              <img src="assets/img/sun_figure_preview.png" alt="Трёхмерная фигурка в виде низкополигонального солнца" loading="lazy" width="900" height="900">
+              <span class="figure-ring" aria-hidden="true"></span>
+            </div>
+            <ul class="component-facts">
+              <li><b>30</b> мм диаметр</li>
+              <li><b>12</b> лучей</li>
+              <li><b>6</b> цветов</li>
+            </ul>
+          </article>
+
+          <article class="component component-tokens reveal">
+            <div class="component-label">
+              <span class="kicker">Жетоны</span>
+              <h3>Шесть наборов по 7 жетонов</h3>
+              <p>Цвет жетонов совпадает с цветом фигурки. Номера от 1 до 7 соответствуют позициям карт в ряду.</p>
+            </div>
+            <div class="token-stage" aria-hidden="true">
+              <div class="token-set token-wine"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
+              <div class="token-set token-green"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
+              <div class="token-set token-blue"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span></div>
+            </div>
+            <ul class="component-facts">
+              <li><b>6</b> наборов</li>
+              <li><b>7</b> жетонов</li>
+              <li><b>1–7</b> номера</li>
+            </ul>
+          </article>
+
+          <article class="component component-rules reveal">
+            <div class="component-label">
+              <span class="kicker">Правила</span>
+              <h3>Брошюра на 6 страниц</h3>
+              <p>Понятные правила с быстрым стартом, таблицами сложности, подсчётом очков и примерами.</p>
+            </div>
+            <div class="rules-frame">
+              <img src="assets/img/rules.jpeg" alt="Разворот брошюры с правилами игры" loading="lazy" width="1152" height="864">
+              <span class="rules-stamp">6<br><small>страниц</small></span>
+            </div>
+            <ul class="component-facts">
+              <li><b>6</b> страниц</li>
+              <li><b>3</b> уровня</li>
+              <li><b>1</b> памятка</li>
+            </ul>
+          </article>
+
+          <article class="component component-kit reveal">
+            <div class="component-label">
+              <span class="kicker">Print-and-play</span>
+              <h3>Готово к печати</h3>
+              <p>Карты свёрстаны на листах A3, поле и правила — на A4. Все PDF собраны в CMYK, без сторонних библиотек и онлайн-сервисов.</p>
+            </div>
+            <div class="kit-visual" aria-hidden="true">
+              <div class="kit-sheet"><span>A3</span><i></i><i></i><i></i></div>
+              <div class="kit-sheet kit-sheet-two"><span>A4</span><i></i><i></i></div>
+            </div>
+            <ul class="component-facts">
+              <li><b>9</b> листов карт</li>
+              <li><b>3</b> листа рубашек</li>
+              <li><b>100%</b> масштаб</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-how" id="how">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Как играть</p>
+          <h2>Пять шагов одного раунда</h2>
+          <p class="section-sub">Правила объясняются за две минуты. Вся игра строится на одном слове ведущего и интуиции остальных.</p>
+        </div>
+
+        <ol class="steps">
+          <li class="step reveal">
+            <span class="step-num">01</span>
+            <div class="step-body">
+              <h3>Ассоциация</h3>
+              <p>Ведущий выбирает в руке от 2 карт до допустимого максимума и выкладывает их лицом вниз. Затем называет ассоциацию — ровно одно слово.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">02</span>
+            <div class="step-body">
+              <h3>Своя карта</h3>
+              <p>Каждый игрок выбирает одну карту, которая, по его мнению, подходит к ассоциации, и кладёт её рядом с картами ведущего лицом вниз.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">03</span>
+            <div class="step-body">
+              <h3>Общий ряд</h3>
+              <p>Ведущий перемешивает все карты и выкладывает их в ряд лицом вверх. Карты нумеруются слева направо, начиная с единицы.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">04</span>
+            <div class="step-body">
+              <h3>Голосование</h3>
+              <p>Все, кроме ведущего, тайно выкладывают жетоны с номерами загаданных карт. Жетоны переворачиваются одновременно.</p>
+            </div>
+          </li>
+          <li class="step reveal">
+            <span class="step-num">05</span>
+            <div class="step-body">
+              <h3>Очки и движение</h3>
+              <p>Угадавшие получают очки за все загаданные карты, ведущий — столько же. Фигурки двигаются вперёд по дорожке.</p>
+            </div>
+          </li>
+        </ol>
+
+        <div class="how-note reveal">
+          <div class="how-note-mark" aria-hidden="true">7</div>
+          <div>
+            <h3>Почему максимум — семь карт?</h3>
+            <p>В ряду должно поместиться не больше семи карт: у игроков есть жетоны только с номерами от 1 до 7. Число загаданных карт зависит от количества игроков: 3 → 5, 4 → 4, 5 → 3, 6 → 2.</p>
+          </div>
+        </div>
+
+        <div class="difficulty" id="levels">
+          <div class="section-head section-head-small reveal">
+            <p class="eyebrow">Сложность</p>
+            <h2>Три способа собрать колоду</h2>
+          </div>
+          <div class="difficulty-grid">
+            <article class="difficulty-card difficulty-easy reveal">
+              <span class="difficulty-dot"></span>
+              <h3>Лёгкий</h3>
+              <p>Зелёная колода плюс 15–20 жёлтых карт. Подходит для новичков и первой партии.</p>
+              <span class="difficulty-tag">Для знакомства</span>
+            </article>
+            <article class="difficulty-card difficulty-medium reveal">
+              <span class="difficulty-dot"></span>
+              <h3>Средний</h3>
+              <p>Половина зелёной колоды, 40 жёлтых и 20 красных карт. Основной вариант игры.</p>
+              <span class="difficulty-tag">Основной режим</span>
+            </article>
+            <article class="difficulty-card difficulty-hard reveal">
+              <span class="difficulty-dot"></span>
+              <h3>Сложный</h3>
+              <p>Половина красной колоды, 40 жёлтых и 20 зелёных карт. Для опытных игроков.</p>
+              <span class="difficulty-tag">Для знатоков</span>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-gallery" id="gallery">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Галерея</p>
+          <h2>Игра вблизи</h2>
+          <p class="section-sub">Оформление построено на старой бумаге, золоте и старопечатной кириллице. Нажмите на изображение, чтобы рассмотреть детали.</p>
+        </div>
+
+        <div class="gallery-grid">
+          <button class="gallery-item gallery-wide reveal" type="button" data-full="assets/img/title.jpeg" data-caption="Титульный лист игры">
+            <img src="assets/img/title.jpeg" alt="Титульный лист игры Сословица" loading="lazy" width="1152" height="864">
+            <span>Титульный лист</span>
+          </button>
+          <button class="gallery-item reveal" type="button" data-full="assets/img/Soslovica_back.jpeg" data-caption="Рубашка карт">
+            <img src="assets/img/Soslovica_back.jpeg" alt="Рубашка карт Сословица" loading="lazy" width="864" height="1152">
+            <span>Рубашка карт</span>
+          </button>
+          <button class="gallery-item reveal" type="button" data-full="assets/img/route.jpeg" data-caption="Игровое поле: дорожка от 1 до 42">
+            <img src="assets/img/route.jpeg" alt="Игровое поле с дорожкой" loading="lazy" width="864" height="1152">
+            <span>Игровое поле</span>
+          </button>
+          <button class="gallery-item reveal" type="button" data-full="assets/img/rules.jpeg" data-caption="Разворот правил">
+            <img src="assets/img/rules.jpeg" alt="Разворот правил игры" loading="lazy" width="1152" height="864">
+            <span>Правила</span>
+          </button>
+          <button class="gallery-item reveal" type="button" data-full="assets/img/sun_figure_preview.png" data-caption="Фигурка игрока: низкополигональное солнце">
+            <img src="assets/img/sun_figure_preview.png" alt="Фигурка игрока в виде солнца" loading="lazy" width="900" height="900">
+            <span>Фигурка</span>
+          </button>
+          <button class="gallery-item reveal" type="button" data-full="assets/img/sun_figure_top.png" data-caption="Фигурка игрока, вид сверху">
+            <img src="assets/img/sun_figure_top.png" alt="Фигурка игрока вид сверху" loading="lazy" width="900" height="900">
+            <span>Вид сверху</span>
+          </button>
+          <div class="gallery-quote reveal">
+            <blockquote>Одно слово — и вся компания пытается угадать, что у ведущего в голове.</blockquote>
+            <span>Суть «Сословицы»</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-publisher" id="publisher">
+      <div class="wrap">
+        <div class="publisher-head reveal">
+          <div>
+            <p class="eyebrow">Издателю</p>
+            <h2>Готовая игра,<br>которую осталось издать</h2>
+          </div>
+          <p class="publisher-lead">«Сословица» — компактная игра на ассоциации с понятным правилом, живым общением и высокой реиграбельностью. Концепция, правила, макеты и 3D-модель фигурки уже готовы.</p>
+        </div>
+
+        <div class="publisher-stats">
+          <div class="stat reveal"><strong>3–6</strong><span>игроков</span></div>
+          <div class="stat reveal"><strong>25</strong><span>минут партия</span></div>
+          <div class="stat reveal"><strong>288</strong><span>карт в трёх колодах</span></div>
+          <div class="stat reveal"><strong>42</strong><span>клетки на поле</span></div>
+          <div class="stat reveal"><strong>6</strong><span>фигурок и наборов жетонов</span></div>
+          <div class="stat reveal"><strong>6</strong><span>страниц правил</span></div>
+        </div>
+
+        <div class="publisher-columns">
+          <div class="publisher-col reveal">
+            <h3>Что уже готово</h3>
+            <ul class="check-list">
+              <li>Концепция и полные правила на русском языке</li>
+              <li>Три колоды по 96 карт с цветовой градацией сложности</li>
+              <li>Игровое поле с замкнутой дорожкой на 42 клетки</li>
+              <li>3D-модель фигурки, готовая к печати и литью</li>
+              <li>Печатные макеты в CMYK: карты, рубашки, поле, правила</li>
+              <li>Готовый print-and-play комплект для тестовых партий</li>
+            </ul>
+          </div>
+          <div class="publisher-col reveal">
+            <h3>Почему это работает</h3>
+            <ul class="check-list check-list-gold">
+              <li>Правило объясняется за две минуты</li>
+              <li>В игре нет проигравших в первых раундах — очки получают все</li>
+              <li>Каждая партия зависит от компании и загаданных слов</li>
+              <li>Одна коробка масштабируется от 3 до 6 игроков</li>
+              <li>Подходит для вечеринок, семей и игровых клубов</li>
+              <li>Есть три уровня сложности для разной аудитории</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="publisher-cta reveal">
+          <div>
+            <span class="kicker">Обсудить издание</span>
+            <p>Покажу комплект, правила и макеты. Открыт к предложениям по изданию и локализации.</p>
+          </div>
+          <div class="publisher-actions">
+            <a class="btn btn-primary" href="mailto:zav.gamedev@gmail.com?subject=%D0%A1%D0%BE%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%86%D0%B0%20%E2%80%94%20%D0%B8%D0%B7%D0%B4%D0%B0%D0%BD%D0%B8%D0%B5">Написать автору</a>
+            <a class="btn btn-outline" href="https://github.com/schibir/Soslovica" target="_blank" rel="noopener">Исходники на GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-download" id="download">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <p class="eyebrow">Скачать</p>
+          <h2>Напечатать и играть</h2>
+          <p class="section-sub">Полный комплект для домашней печати. Все PDF собраны в CMYK и готовы к передаче в типографию.</p>
+        </div>
+
+        <div class="download-list">
+          <article class="download-item reveal">
+            <div class="download-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M15 2v5h5M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+            </div>
+            <div class="download-body">
+              <h3>Правила игры</h3>
+              <p>6 страниц, три листа A4 в альбомной ориентации. Сложите и вложите в коробку.</p>
+              <span class="download-meta">3 PDF · 4,9 МБ · A4</span>
+            </div>
+            <div class="download-links">
+              <a href="assets/pdf/rules_page_1_6.pdf" download>Лист 1|6</a>
+              <a href="assets/pdf/rules_page_5_2.pdf" download>Лист 5|2</a>
+              <a href="assets/pdf/rules_page_3_4.pdf" download>Лист 3|4</a>
+            </div>
+          </article>
+
+          <article class="download-item reveal">
+            <div class="download-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="14" y="7" width="7" height="10" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+            </div>
+            <div class="download-body">
+              <h3>Карты: три колоды</h3>
+              <p>288 карт на девяти листах A3. Печатайте в масштабе 100%, затем разрежьте по белым линиям.</p>
+              <span class="download-meta">3 PDF · 6,7 МБ · A3</span>
+            </div>
+            <div class="download-links">
+              <a href="assets/pdf/green.pdf" download>Зелёная</a>
+              <a href="assets/pdf/yellow.pdf" download>Жёлтая</a>
+              <a href="assets/pdf/red.pdf" download>Красная</a>
+            </div>
+          </article>
+
+          <article class="download-item reveal">
+            <div class="download-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M12 7v10M7 12h10" stroke="currentColor" stroke-width=".8"/></svg>
+            </div>
+            <div class="download-body">
+              <h3>Рубашки карт</h3>
+              <p>32 одинаковые рубашки на одном листе A3. Для полной колоды напечатайте три экземпляра.</p>
+              <span class="download-meta">1 PDF · 2,1 МБ · A3</span>
+            </div>
+            <div class="download-links">
+              <a href="assets/pdf/backs.pdf" download>Скачать PDF</a>
+            </div>
+          </article>
+
+          <article class="download-item reveal">
+            <div class="download-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M7 18c1.5-4 8.5-4 10 0" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+            </div>
+            <div class="download-body">
+              <h3>Игровое поле и титул</h3>
+              <p>Поле на A4 в портретной ориентации и титульный лист на A4 в альбомной.</p>
+              <span class="download-meta">2 PDF · 4,3 МБ · A4</span>
+            </div>
+            <div class="download-links">
+              <a href="assets/pdf/route.pdf" download>Поле</a>
+              <a href="assets/pdf/title.pdf" download>Титул</a>
+            </div>
+          </article>
+        </div>
+
+        <div class="print-note reveal">
+          <strong>Как печатать.</strong>
+          <span>Карты — на A3 в альбомной ориентации, масштаб 100% («Actual size», не «Fit to page»). Поле, правила и титул — на A4. Белые поля и промежутки между картами служат направляющими для резки.</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M22 7v30M7 22h30M11.5 11.5l21 21M32.5 11.5l-21 21" stroke="currentColor" stroke-width=".7" opacity=".65"/><circle cx="22" cy="22" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+        </span>
+        <div>
+          <p class="footer-title">Сословица</p>
+          <p class="footer-tagline">Игра на ассоциации для 3–6 игроков</p>
+        </div>
+      </div>
+      <nav class="footer-nav" aria-label="Навигация в подвале">
+        <a href="#about">Об игре</a>
+        <a href="#components">Состав</a>
+        <a href="#how">Как играть</a>
+        <a href="#publisher">Издателю</a>
+        <a href="#download">Скачать</a>
+        <a href="assets/fonts/OFL.txt">Лицензия шрифта</a>
+      </nav>
+      <p class="footer-copy">© <span data-year>2026</span> Сословица. Печатный комплект распространяется для личного использования.</p>
+    </div>
+  </footer>
+
+  <div class="lightbox" role="dialog" aria-modal="true" aria-label="Просмотр изображения" hidden>
+    <button class="lightbox-close" type="button" aria-label="Закрыть просмотр">&times;</button>
+    <button class="lightbox-prev" type="button" aria-label="Предыдущее изображение">&#8592;</button>
+    <figure class="lightbox-figure">
+      <img src="" alt="">
+      <figcaption></figcaption>
+    </figure>
+    <button class="lightbox-next" type="button" aria-label="Следующее изображение">&#8594;</button>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
