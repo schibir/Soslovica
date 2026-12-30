@@ -472,7 +472,7 @@ ol {
   margin-left: -0.06em;
   color: var(--gold-bright);
   font-family: var(--display);
-  font-size: clamp(4.2rem, 11.5vw, 9.2rem);
+  font-size: clamp(4.2rem, 8.5vw, 8rem);
   font-weight: 400;
   line-height: 0.86;
   letter-spacing: 0.015em;
